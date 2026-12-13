@@ -707,7 +707,11 @@ void Client::askForSkillInvoke(const QString &invoke_str){
     skill_to_invoke = skill_name;
 
     QString text;
-    if(data.isNull())
+    if(skill_name == "beige" && !data.isEmpty())
+        text = tr("%1 was damaged by Slash, do you want to invoke skill [%2] ?")
+                .arg(getPlayerName(data))
+                .arg(Sanguosha->translate(skill_name));
+    else if(data.isNull())
         text = tr("Do you want to invoke skill [%1] ?").arg(Sanguosha->translate(skill_name));
     else
         text = Sanguosha->translate(invoke_str);
@@ -1479,12 +1483,17 @@ void Client::replyGongxin(int card_id){
 void Client::askForPindian(const QString &ask_str){
     QStringList words = ask_str.split("->");
     QString from = words.at(0);
+    QString to = words.value(1);
 
-    if(from == Self->objectName())
-        prompt_doc->setHtml(tr("Please play a card for pindian"));
+    if(from == Self->objectName()){
+        if(to.isEmpty())
+            prompt_doc->setHtml(tr("Please play a card for pindian"));
+        else
+            prompt_doc->setHtml(tr("Please play a card for pindian with %1").arg(getPlayerName(to)));
+    }
     else{
         QString requestor = getPlayerName(from);
-        prompt_doc->setHtml(tr("%1 ask for you to play a card to pindian").arg(requestor));
+        prompt_doc->setHtml(tr("%1 ask for you to play a card to pindian with them").arg(requestor));
     }
 
     use_card = false;

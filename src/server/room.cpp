@@ -554,8 +554,15 @@ bool Room::askForSkillInvoke(ServerPlayer *player, const QString &skill_name, co
         QString invoke_str;
         if(data.type() == QVariant::String)
             invoke_str = QString("%1:%2").arg(skill_name).arg(data.toString());
-        else
+        else{
             invoke_str = skill_name;
+
+            if(skill_name == "beige" && data.canConvert<DamageStruct>()){
+                DamageStruct damage = data.value<DamageStruct>();
+                if(damage.to)
+                    invoke_str = QString("%1:%2").arg(skill_name).arg(damage.to->objectName());
+            }
+        }
         player->invoke("askForSkillInvoke", invoke_str);
         getResult("invokeSkillCommand", player);
 

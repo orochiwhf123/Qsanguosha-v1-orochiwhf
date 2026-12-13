@@ -1971,7 +1971,7 @@ local skills = sgs.SkillList()
 if not sgs.Sanguosha:getSkill("baofengshi") then skills:append(baofengshi) end
 sgs.Sanguosha:addSkills(skills)
 
-dnfJH = sgs.General(extension, "dnfJH", "god",4,true,true)
+dnfJH = sgs.General(extension, "dnfJH", "god",4,true,false)
 dnfJH:addSkill(jianji) 
 dnfJH:addSkill(dnfjingtong)
 dnfJH:addSkill(fanweisi)
@@ -2696,7 +2696,7 @@ fengqiang:addSkill(nykjClear)
 
 
 
-chenhao = sgs.General(extension, "chenhao", "god",4,true,true) 
+chenhao = sgs.General(extension, "chenhao", "god",4,true,false) 
 
 --[[xueba=sgs.CreateTriggerSkill{
 	    frequency = sgs.Skill_Compulsory, 
@@ -2937,7 +2937,7 @@ yisen:addSkill(yisenone)
 yisen:addSkill(yisentwo)
 yisen:addSkill(yisenthree)
 
-luwei = sgs.General(extension, "luwei", "god",3,true,true)
+luwei = sgs.General(extension, "luwei", "god",3,true,false)
 
 --[智破] 你的回合外，每当使用或打出一张【基本牌】时，可观看一名其他角色的手牌，将其中一张基本牌交给另一名角色。
 ZHYuu=sgs.CreateTriggerSkill{
@@ -3959,7 +3959,7 @@ zhangxiaofan:addSkill(lundaorecord)
 --zhangxiaofan:addSkill(tianshu_invoke)
 --zhangxiaofan:addSkill(tianshu)
 
-tianbuyi = sgs.General(extension, "tianbuyi", "god",4,true,true)
+tianbuyi = sgs.General(extension, "tianbuyi", "god",4,true,false)
 
 	shieng_card = sgs.CreateSkillCard
  
@@ -4165,7 +4165,7 @@ luxueqi:addSkill(wangyue)
 luxueqi:addSkill(mianyiji)
 luxueqi:addSkill(shenjianyulei)
 
-biyao = sgs.General(extension, "biyao", "god",3,false,true)
+biyao = sgs.General(extension, "biyao", "god",3,false,false)
 
 --[[shangxinhua=sgs.CreateTriggerSkill
 { 

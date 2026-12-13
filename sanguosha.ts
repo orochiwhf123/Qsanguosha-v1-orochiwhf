@@ -441,6 +441,11 @@
         <translation>您想发动技能【%1】吗 ?</translation>
     </message>
     <message>
+        <location filename="src/client/client.cpp" line="706"/>
+        <source>%1 was damaged by Slash, do you want to invoke skill [%2] ?</source>
+        <translation>%1 因【杀】受到伤害，您想发动技能【%2】吗？</translation>
+    </message>
+    <message>
         <location filename="src/client/client.cpp" line="681"/>
         <location filename="src/client/client.cpp" line="717"/>
         <source>&lt;br/&gt; &lt;b&gt;Notice&lt;/b&gt;: %1&lt;br/&gt;</source>
@@ -542,14 +547,19 @@
         <translation>%1 要求您展示一张手牌</translation>
     </message>
     <message>
-        <location filename="src/client/client.cpp" line="1484"/>
+        <location filename="src/client/client.cpp" line="1486"/>
         <source>Please play a card for pindian</source>
         <translation>请打出一张卡牌以用于拼点</translation>
     </message>
     <message>
-        <location filename="src/client/client.cpp" line="1487"/>
-        <source>%1 ask for you to play a card to pindian</source>
-        <translation>%1 要求你打出一张卡牌以用于拼点</translation>
+        <location filename="src/client/client.cpp" line="1488"/>
+        <source>Please play a card for pindian with %1</source>
+        <translation>请选择一张牌与 %1 拼点</translation>
+    </message>
+    <message>
+        <location filename="src/client/client.cpp" line="1492"/>
+        <source>%1 ask for you to play a card to pindian with them</source>
+        <translation>%1 要求你选择一张牌与之拼点</translation>
     </message>
     <message>
         <location filename="src/client/client.cpp" line="1499"/>

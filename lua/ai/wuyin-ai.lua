@@ -1,5 +1,5 @@
---����ʦ
---����
+--步炼师
+--不妒
 local Y_budu_skill={}
 Y_budu_skill.name="Y_budu"
 table.insert(sgs.ai_skills,Y_budu_skill)
@@ -52,8 +52,8 @@ sgs.ai_use_value.budum_card = 9
 sgs.ai_use_priority.budum_card =4.2
 sgs.dynamic_value.benefit.budum_card = true
 
---������
---��װ
+--马云鹭
+--戎装
 local Y_rongzhuang_skill = {}
 Y_rongzhuang_skill.name="Y_rongzhuang"
 table.insert(sgs.ai_skills, Y_rongzhuang_skill)
@@ -124,7 +124,7 @@ sgs.ai_view_as.Y_rongzhuang = function(card, player, card_place)
 	end
 end
 
---����
+--冲骑
 sgs.ai_skill_invoke.Y_chongqi = function(self, data)
     local effect=data:toSlashEffect()
 	return self:isEnemy(effect.to)
@@ -210,12 +210,12 @@ sgs.ai_view_as.Y_wusheng = function(card, player, card_place)
 	end
 end
 
---��ά	
---־��		
+--姜维	
+--志继		
 sgs.ai_skill_invoke.Y_zhiji = function(self, data)
         return true 
 	end
---����	
+--挑衅	
 local Y_tiaoxin_skill={}
 Y_tiaoxin_skill.name="Y_tiaoxin"
 table.insert(sgs.ai_skills,Y_tiaoxin_skill)
@@ -241,8 +241,8 @@ sgs.ai_skill_use_func["#tiaoxinm_card"]=function(card,use,self)
 	end
 end
 	
---��ٻ
---����
+--甘倩
+--神智
 sgs.ai_skill_invoke.Y_shenzhi = function(self, data)
     local x = self.player:getHp()
 	local y = self.player:getHandcardNum()
@@ -283,7 +283,7 @@ sgs.ai_skill_playerchosen.Y_shenzhi = function(self, targets)
     end
 end
 
---����
+--淑慎
 sgs.ai_skill_invoke.Y_shushen = function(self, data)
     for _, friend in ipairs(self.friends) do
 	    if friend:getHandcardNum()<friend:getHp() and not (friend:hasSkill("kongcheng") and friend:isKongcheng())then
@@ -352,8 +352,8 @@ sgs.ai_skill_playerchosen.Y_baiyi = function(self, targets)
 	end
 end
 
---��̩
---Ԯ��
+--周泰
+--援救
 sgs.ai_skill_invoke.Y_yuanjiuts = function(self, data)
     local x = self.player:getPile("Y_yuanjiuPile"):length()
 	local pcards=self.player:getPile("Y_yuanjiuPile")
@@ -440,8 +440,8 @@ sgs.ai_skill_askforag.Y_yuanjiuts = function(self, card_ids)
     end
 end
 
---����
---�ⷳ
+--韩当
+--解烦
 local Y_jiefan_skill={}
 Y_jiefan_skill.name="Y_jiefan"
 table.insert(sgs.ai_skills,Y_jiefan_skill)
@@ -508,8 +508,8 @@ sgs.ai_skill_use_func["#Y_jiefan_card"]=function(card,use,self)
 	return
 end
 
---����
---����		   
+--诸葛瑾
+--缓释		   
 Y_huanshi_skill={}
 Y_huanshi_skill.name="Y_huanshi"
 table.insert(sgs.ai_skills,Y_huanshi_skill)
@@ -563,7 +563,7 @@ sgs.ai_skill_choice.Y_huanshi2 = function(self,choices)
 end
 
 
---��Ԯ
+--弘援
 sgs.ai_skill_invoke.Y_hongyuan = function(self,data)
     return true
 end
@@ -580,8 +580,8 @@ end
 
 
 
---½ѷ
---���
+--陆逊
+--神君
 local Y_shenjun_skill={}
 Y_shenjun_skill.name="Y_shenjun"
 table.insert(sgs.ai_skills,Y_shenjun_skill)
@@ -620,7 +620,7 @@ Y_shenjun_skill.getTurnUseCard=function(self)
 	if (x-y)==6 then
 		card_str =("peach:Y_shenjun[%s:%s]=%d+%d+%d+%d+%d+%d"):format("nosuit",0,pcard[1],pcard[2],pcard[3],pcard[4],pcard[5],pcard[6])
 	end	
-	--��֪�����ĸ���ôд��ֻ��ö���ˣ�7�������д�����
+	--不知道简便的该怎么写，只好枚举了，7张以上有待添加
 	local peach = sgs.Card_Parse(card_str)
     assert(peach)
     return peach
@@ -661,7 +661,7 @@ sgs.ai_view_as.Y_shenjun = function(card, player, card_place)
 	end
 end
 
---����
+--度势
 sgs.ai_skill_invoke.Y_dushi= function(self, data)
     for _, fr in ipairs(self.friends) do
 	    if fr:getMark("Y_dushi")==1 then
@@ -681,4 +681,98 @@ sgs.ai_skill_use["@@Y_dushi"] = function(self, prompt)
 		end
 	end
 end
+
+-- 五影良材扩展 AI：以保护友方、控制敌方区域牌和维持行动节奏为主。
+local function wuyin_enemy(self, targets, sort_key)
+    local list = sgs.QList2Table(targets)
+    if #list == 0 then return nil end
+    if sort_key then self:sort(list, sort_key) end
+    for _, player in ipairs(list) do
+        if self:isEnemy(player) then return player end
+    end
+    return list[1]
+end
+
+-- 五影凌统：拼点优先敌方，成功后立即进入多杀模式；失败时只调度装备。
+local shuanglong_skill = {}
+shuanglong_skill.name = "shuanglong"
+table.insert(sgs.ai_skills, shuanglong_skill)
+shuanglong_skill.getTurnUseCard = function(self)
+    if self.player:isKongcheng() or #self.enemies == 0 then return nil end
+    if self.player:hasFlag("shuanglong_success")
+        or self.player:hasFlag("shuanglong_failed") then return nil end
+    return sgs.Card_Parse("#shuanglong:.:")
+end
+sgs.ai_skill_use_func["#shuanglong"] = function(card, use, self)
+    local target = wuyin_enemy(self, self.room:getOtherPlayers(self.player), "handcard")
+    if not target or target:isKongcheng() then return end
+    local cards = sgs.QList2Table(self.player:getHandcards())
+    if #cards == 0 then return end
+    self:sortByUseValue(cards, true)
+    self.shuanglong_stage = "source"
+    use.card = sgs.Card_Parse("#shuanglong:" .. cards[1]:getEffectiveId() .. ":")
+    use.card:setSkillName("shuanglong")
+    if use.to then use.to:append(target) end
+end
+sgs.ai_skill_invoke.shuanglong = function(self)
+    return true
+end
+sgs.ai_skill_pindian.shuanglong = function(minusecard, self, requestor, maxcard)
+    if requestor and self:isEnemy(requestor) then return maxcard or minusecard end
+end
+sgs.ai_skill_playerchosen.shuanglong = function(self, targets)
+    local list = sgs.QList2Table(targets)
+    if #list == 0 then return nil end
+
+    if self.shuanglong_stage == "source" then
+        self.shuanglong_stage = "dest"
+        return wuyin_enemy(self, list, "defense")
+    end
+
+    self.shuanglong_stage = nil
+    self:sort(list, "handcard")
+    for _, player in ipairs(list) do
+        if self:isFriend(player) then return player end
+    end
+    return self.player
+end
+
+-- 五影陆逊：火营只在空手、攻击范围内有敌方目标时发动。
+sgs.ai_skill_invoke.shijiang = function(self)
+    if self.player:getHandcardNum() > 0 then return false end
+    for _, enemy in ipairs(self.enemies) do
+        if self.player:inMyAttackRange(enemy) then return true end
+    end
+    return false
+end
+sgs.ai_skill_playerchosen.shijiang = function(self, targets)
+    return wuyin_enemy(self, targets, "hp")
+end
+
+-- 五影韩当：解烦拆敌方区域牌，缺牌友方则获得补充。
+sgs.ai_skill_playerchosen.Y_jiefan = function(self, targets)
+    return wuyin_enemy(self, targets, "defense")
+end
+
+-- 五影吕蒙：白衣保护友方，黑色杀指向自己时只以低价值牌响应。
+sgs.ai_skill_playerchosen.Y_baiyi = function(self, targets)
+    return wuyin_enemy(self, targets, "defense")
+end
+
+-- 五影诸葛瑾：弘援选择缺牌友方和自身，避免敌人净收益。
+sgs.ai_skill_playerchosen.Y_hongyuan = function(self, targets)
+    local list = sgs.QList2Table(targets)
+    if #list == 0 then return nil end
+    self:sort(list, "handcard")
+    for _, player in ipairs(list) do
+        if self:isFriend(player) then return player end
+    end
+    return self.player
+end
+
+-- 五影韩当：解烦拆敌方关键牌，或为缺牌友方补充一张。
+-- 五影吕蒙：白衣保护友方，黑色杀指向自己时以低价值牌换牌。
+-- 五影凌统：拼点优先敌方，成功后进攻难命中目标，失败后只调度装备。
+-- 五影陆逊：火营仅在空手且攻击范围内存在敌方目标时发动。
+-- 五影诸葛瑾：弘援优先缺牌友方和自身，避免敌人净收益。
 

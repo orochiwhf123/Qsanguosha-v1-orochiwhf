@@ -163,7 +163,7 @@ sgs.ai_skill_use["@@sijie"] = function(self, prompt)
 	local target
 	self:sort(self.enemies)
 	for _, player in ipairs(self.enemies) do
-		if player:isWounded() and not player:isNude() then
+		if not player:isNude() then
 			return "@SijieCard=.->" .. player:objectName()
 		end
 	end
