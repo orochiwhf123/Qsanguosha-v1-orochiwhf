@@ -2,7 +2,9 @@
 --奇门 随机技能
 sgs.ai_skill_choice.luaqm_trs=function(self,choices)
 	local choice_table = choices:split("+");
-	return choice_table[math.random(1,#choice_table-1)]
+	if #choice_table == 0 then return nil end
+	if #choice_table == 1 then return choice_table[1] end
+	return choice_table[math.random(1,#choice_table)]
 end
 
 --马腾

@@ -65,17 +65,31 @@ sgs.ai_skill_invoke.qizuo = function(self, data)
         and self.player:getHp() > 1
 end
 
--- 司马昭：谋略拿判定牌；篡心按血量和手牌需求选择拿牌或换血。
+-- 司马昭：谋略拿判定牌后，若下名摸牌者是敌方则压一张最差牌，
+-- 否则弃掉最差牌；篡心优先换取治疗或偷取不会因回血获益的敌方手牌。
 sgs.ai_skill_invoke.moulue = true
 sgs.ai_skill_choice.moulue = function(self, choices)
-    if self.player:getHandcardNum() > self.player:getHp() then return "rengdiao" end
-    return "fangpaidui"
+    local current = self.room:getCurrent()
+    if current then
+        local drawer = current
+        local phase = current:getPhase()
+        if phase ~= sgs.Player_NotActive and phase > sgs.Player_Judge then
+            drawer = current:getNextAlive()
+        end
+        if drawer and self:isEnemy(drawer) then
+            return "fangpaidui"
+        end
+    end
+    return "rengdiao"
 end
-sgs.ai_skill_choice.cuanxincard = function(self, choices)
-    if self.player:isWounded() and self.player:getHandcardNum() > 0 then return "tana" end
-    return "wona"
+
+local function jj_cuanxin_choice(self)
+    local choice = self.cuanxin_choice
+    self.cuanxin_choice = nil
+    return choice
 end
-sgs.ai_skill_choice.cuanxin = sgs.ai_skill_choice.cuanxincard
+sgs.ai_skill_choice.cuanxincard = jj_cuanxin_choice
+sgs.ai_skill_choice.cuanxin = jj_cuanxin_choice
 
 -- 孔融：礼让优先帮助缺牌友方，名士优先保护自己和高危友方。
 local function jj_best_viewed_card(self, card_ids)
@@ -209,18 +223,58 @@ end
 -- 补齐丁丁包中遗漏的主动视图技和 askForUseCard 分支。
 local cuanxin_skill = {name = "cuanxin"}
 table.insert(sgs.ai_skills, cuanxin_skill)
-cuanxin_skill.getTurnUseCard = function(self)
-    if self.player:hasUsed("#cuanxincard") or self.player:isKongcheng() then return nil end
-    for _, enemy in ipairs(self.enemies) do
-        if not enemy:isKongcheng() then
-            return sgs.Card_Parse("#cuanxincard:.:")
+local function jj_cuanxin_plan(self)
+    if self.player:isKongcheng() then return nil end
+
+    local others = sgs.QList2Table(self.room:getOtherPlayers(self.player))
+    if #others == 0 then return nil end
+
+    if self.player:isWounded() then
+        self:sort(others, "handcard")
+        for _, target in ipairs(others) do
+            if not target:isKongcheng() and self:isFriend(target) then
+                return target, "tana"
+            end
+        end
+
+        if self.player:getHp() <= 2 then
+            for _, target in ipairs(others) do
+                if self:isEnemy(target) and not target:isKongcheng()
+                    and not target:isWounded() then
+                    return target, "tana"
+                end
+            end
         end
     end
+
+    local candidates = {}
+    for _, target in ipairs(others) do
+        if self:isEnemy(target) and not target:isKongcheng() then
+            if not target:isWounded()
+                or (target:getHp() >= 3 and target:getHandcardNum() >= 3) then
+                table.insert(candidates, target)
+            end
+        end
+    end
+    if #candidates > 0 then
+        self:sort(candidates, "handcard2")
+        return candidates[1], "wona"
+    end
+end
+
+cuanxin_skill.getTurnUseCard = function(self)
+    if self.player:hasUsed("#cuanxincard") or self.player:isKongcheng() then return nil end
+    local target, choice = jj_cuanxin_plan(self)
+    if not target then return nil end
+    self.cuanxin_choice = choice
+    return sgs.Card_Parse("#cuanxincard:.:")
 end
 sgs.ai_skill_use_func["#cuanxincard"] = function(card, use, self)
-    local target = jj_enemy(self, self.room:getOtherPlayers(self.player), "handcard2")
-    if not target or target:isKongcheng() then return end
+    local target, choice = jj_cuanxin_plan(self)
+    if not target then return end
+    self.cuanxin_choice = choice
     use.card = card
+    use.card:setSkillName("cuanxin")
     if use.to then use.to:append(target) end
 end
 
@@ -279,7 +333,7 @@ sgs.ai_skill_use["@@moulue"] = function(self)
     self:sortByUseValue(cards, true)
     for _, candidate in ipairs(cards) do
         if not candidate:isEquipped() then
-            return "#mouluecard:" .. candidate:getEffectiveId() .. ":"
+            return "#mouluecard:" .. candidate:getEffectiveId() .. ":->."
         end
     end
     return "."

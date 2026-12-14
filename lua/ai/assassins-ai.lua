@@ -17,10 +17,10 @@ sgs.ai_skill_use["@@fengyin"] = function(self, data)
 
 	local target = self.room:getCurrent()
 	if self:isFriend(target) and target:containsTrick("indulgence") and target:getHandcardNum() + 2 > target:getHp() then
-		return "@FengyinCard="..card_id
+		return "@FengyinCard="..card_id..":->."
 	end
 	if self:isEnemy(target) and not target:containsTrick("indulgence") and target:getHandcardNum() >= target:getHp() then
-		return "@FengyinCard="..card_id
+		return "@FengyinCard="..card_id..":->."
 	end
 	return "."
 end

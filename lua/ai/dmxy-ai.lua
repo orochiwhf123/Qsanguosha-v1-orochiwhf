@@ -49,7 +49,7 @@ sgs.ai_skill_invoke.Y_yangzheng = function(self, data)
 end
 
 sgs.ai_skill_use["@@Y_yangzheng"] = function(self, prompt)
-    if self.player:getMark("Y_yzRec")==1 then return nil end
+    if self.player:getMark("Y_yzRec")==1 then return "." end
 	local cards = self.player:getCards("h")
 	self:sort(self.friends_noself,"defense")
 	for _,friend in ipairs(self.friends_noself) do
@@ -59,6 +59,7 @@ sgs.ai_skill_use["@@Y_yangzheng"] = function(self, prompt)
 			end
 		end
 	end
+	return "."
 end
 -------------------界关羽-义绝
 

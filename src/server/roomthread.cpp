@@ -134,15 +134,24 @@ bool CardUseStruct::isValid() const{
 
 void CardUseStruct::parse(const QString &str, Room *room){
     QStringList words = str.split("->");
+    if(words.length() < 2)
+        return;
+
     QString card_str = words.at(0);
     QString target_str = words.at(1);
 
     card = Card::Parse(card_str);
 
-    if(target_str != "."){
+    if(target_str != "." && !target_str.isEmpty()){
         QStringList target_names = target_str.split("+");
-        foreach(QString target_name, target_names)
-            to << room->findChild<ServerPlayer *>(target_name);
+        foreach(QString target_name, target_names){
+            if(target_name.isEmpty())
+                continue;
+
+            ServerPlayer *player = room->findChild<ServerPlayer *>(target_name);
+            if(player)
+                to << player;
+        }
     }
 }
 

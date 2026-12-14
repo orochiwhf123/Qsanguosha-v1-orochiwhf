@@ -2115,7 +2115,16 @@ end
 function SmartAI:askForUseCard(pattern, prompt)
 	local use_func = sgs.ai_skill_use[pattern]
 	if use_func then
-		return use_func(self, prompt) or "."
+		local success, result = pcall(use_func, self, prompt)
+		if not success then
+			self.room:writeToConsole(result)
+			self.room:writeToConsole("askForUseCard")
+			return "."
+		end
+		if type(result) ~= "string" or result == "" then
+			return "."
+		end
+		return result
 	else
 		return "."
 	end

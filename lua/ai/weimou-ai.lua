@@ -144,7 +144,7 @@ sgs.ai_skill_use["@@thchuangxin"] = function(self)
         end
     end
     if #ids == 0 then return "." end
-    return "#thchuangxincard:" .. table.concat(ids, "+") .. ":"
+    return "#thchuangxincard:" .. table.concat(ids, "+") .. ":->."
 end
 
 sgs.ai_skill_use["@@thexi"] = function(self)

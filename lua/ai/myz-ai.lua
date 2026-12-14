@@ -174,7 +174,7 @@ sgs.ai_skill_use["@dinglue"] = function(self)
         table.insert(ids, card:getEffectiveId())
         if #ids >= 2 then break end
     end
-    return "#dinglue:" .. table.concat(ids, "+") .. ":"
+    return "#dinglue:" .. table.concat(ids, "+") .. ":->."
 end
 
 -- 刘谌：战绝只在手牌价值低或能直接获胜时发动。

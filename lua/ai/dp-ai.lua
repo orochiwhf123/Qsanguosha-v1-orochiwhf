@@ -271,6 +271,7 @@ sgs.ai_skill_cardask["@luaxj_trs"]=function(self)
 		end
 	end
 	self:sortByUseValue(cards,true)
+	if #cards == 0 then return "." end
 	local card_id=cards[1]:getId()
 	return card_id	
 end
@@ -807,6 +808,7 @@ sgs.ai_skill_use["@LUAYuanJian"]=function(self,prompt)
 	local cards=self.player:getCards("h")
 	cards=sgs.QList2Table(cards)
 	self:sortByUseValue(cards)
+	if #cards == 0 then return "." end
 	local card=cards[1]
 	self.player:speak(card:getId())
 	if self.player:hasFlag("LUAYuanJianCard:"..card:getId()) then
@@ -814,6 +816,7 @@ sgs.ai_skill_use["@LUAYuanJian"]=function(self,prompt)
 		self.player:speak(str)
 		return str
 	end
+	return "."
 end
 --’Î…Ò
 sgs.ai_skill_playerchosen.luazhenshen_trs=function(self,targets)

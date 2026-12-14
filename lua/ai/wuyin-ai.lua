@@ -575,6 +575,7 @@ sgs.ai_skill_use["@@Y_hongyuan"] = function(self, prompt)
 		    table.insert(targets, friend:objectName())
 		end
 	end
+	if #targets == 0 then return "." end
 	return "#Y_hongyuancard:.:->".. table.concat(targets, "+")
 end
 
@@ -677,9 +678,10 @@ sgs.ai_skill_use["@@Y_dushi"] = function(self, prompt)
 	local cards = self.player:getCards("he")
 	for _, card in sgs.qlist(cards) do
 	    if card:inherits("EquipCard") then
-			return "#Y_dushi_card:"..card:getId()..":->"
+			return "#Y_dushi_card:"..card:getId()..":->."
 		end
 	end
+	return "."
 end
 
 -- 五影良材扩展 AI：以保护友方、控制敌方区域牌和维持行动节奏为主。
