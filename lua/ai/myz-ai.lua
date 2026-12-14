@@ -42,13 +42,9 @@ sgs.ai_skill_invoke.lianheng = true
 sgs.ai_skill_playerchosen.lianheng = function(self, targets)
     return myz_enemy(self, targets, "handcard")
 end
-sgs.ai_skill_invoke.taolue = function(self, data)
-    if not data then return false end
-    local effect = data:toCardEffect()
-    return effect and effect.from and effect.to
-        and effect.to:objectName() == self.player:objectName()
-        and self:isEnemy(effect.from)
-end
+-- 韬略为常时AI：技能本体询问时未传递 CardEffect，
+-- 且询问时机已限定为其他角色的锦囊或杀，因此直接发动。
+sgs.ai_skill_invoke.taolue = true
 
 -- 新黄月英：灵心通常发动；巧鉴把摸牌交给最缺牌的友方。
 sgs.ai_skill_invoke.newjizhi = true

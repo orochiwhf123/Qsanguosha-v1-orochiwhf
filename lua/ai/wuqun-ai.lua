@@ -1,6 +1,8 @@
 --雙雄
 sgs.ai_skill_invoke.wqshuangxiong = function(self, data)
-    return not self:isFriend(data:toPlayer())
+    if not data then return false end
+    local effect = data:toSlashEffect()
+    return effect and effect.to and not self:isFriend(effect.to)
 end
 
 -- 方天：五霸吕布优先装备方天画戟，并在装备前不出杀

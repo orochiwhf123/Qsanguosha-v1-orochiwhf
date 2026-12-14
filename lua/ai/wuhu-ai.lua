@@ -1,11 +1,13 @@
 --天将
 sgs.ai_skill_invoke.tianjiang = function(self, data)
-   local target = data:toPlayer()
+	if not data then return false end
+	local effect = data:toSlashEffect()
+	local target = effect and effect.to
 	local zj = self.room:findPlayerBySkillName("guidao")
 	if zj and self:isEnemy(zj) and self:canRetrial(zj) then
 	    return false
 	else
-		return not self:isFriend(target)
+		return target and not self:isFriend(target)
 	end
 end
 

@@ -2433,7 +2433,7 @@ kaijia = sgs.CreateTriggerSkill
 	events={sgs.Predamaged},
 	on_trigger=function(self,event,player,data)
 		local room=player:getRoom()
-		if event==sgs.Predamaged and player:getMark("@zhen")>0 and room:askForSkillInvoke(player,"kaijia") then 
+		if event==sgs.Predamaged and player:getMark("@zhen")>0 and room:askForSkillInvoke(player,"kaijia",data) then 
 		player:loseMark("@zhen") 
 		local damage = data:toDamage()
 		local log=sgs.LogMessage()

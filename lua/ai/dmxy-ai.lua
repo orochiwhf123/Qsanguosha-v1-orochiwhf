@@ -235,7 +235,11 @@ sgs.ai_skill_choice.sizhen = function(self, choices)
     return choices:split("+")[1]
 end
 sgs.ai_skill_invoke.kaijia = function(self, data)
-    return data and data:toDamage().damage >= self.player:getHp()
+    if not data then return false end
+    local damage = data:toDamage()
+    return damage and damage.to
+        and damage.to:objectName() == self.player:objectName()
+        and damage.damage >= self.player:getHp()
 end
 
 -- 冯强：怒意狂击用于补刀或拆关键防御，暴走加伤只打高价值目标。

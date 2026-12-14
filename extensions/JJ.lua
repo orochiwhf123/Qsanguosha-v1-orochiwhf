@@ -1426,7 +1426,7 @@ on_trigger=function(self,event,player,data)
 	local otherplayers=room:getOtherPlayers(selfplayer)
 
 	if dying.who:objectName()==selfplayer:objectName() then return end
-	if not selfplayer:askForSkillInvoke(self:objectName()) then return end
+	if not selfplayer:askForSkillInvoke(self:objectName(), data) then return end
 	room:loseHp(selfplayer, 1)
 	local peach=sgs.Sanguosha:cloneCard("peach",sgs.Card_NoSuit,0)
 		peach:setSkillName(self:objectName())
