@@ -244,6 +244,8 @@ void Photo::setPlayer(const ClientPlayer *player)
         connect(player, SIGNAL(drank_changed()), this, SLOT(setDrankState()));
         connect(player, SIGNAL(action_taken()), this, SLOT(setActionState()));
         connect(player, SIGNAL(pile_changed(QString)), this, SLOT(updatePile(QString)));
+        connect(player, SIGNAL(handcard_changed()), this, SLOT(refresh()));
+        connect(player, SIGNAL(equip_changed()), this, SLOT(refresh()));
 
         mark_item->setDocument(player->getMarkDoc());
     }

@@ -195,6 +195,8 @@ void Dashboard::setPlayer(const ClientPlayer *player){
     connect(player, SIGNAL(general_changed()), this, SLOT(updateAvatar()));
     connect(player, SIGNAL(action_taken()), this, SLOT(setActionState()));
     connect(player, SIGNAL(ready_changed(bool)), this, SLOT(updateReadyItem(bool)));
+    connect(player, SIGNAL(handcard_changed()), this, SLOT(refresh()));
+    connect(player, SIGNAL(equip_changed()), this, SLOT(refresh()));
 
     mark_item->setDocument(player->getMarkDoc());
 
@@ -258,6 +260,12 @@ void Dashboard::updateReadyItem(bool visible){
 
 // similar with Photo::refresh, just an alias to update
 void Dashboard::refresh(){
+    if(Self){
+        int n = Self->getHandcardNum();
+        handcard_num->setText(QString::number(n));
+        handcard_num->parentItem()->setVisible(n > 0);
+    }
+
     update();
 }
 

@@ -2711,6 +2711,26 @@ void Room::moveCardTo(const Card *card, ServerPlayer *to, Player::Place place, b
     int eid = card->getEffectiveId();
     ServerPlayer *from = getCardOwner(eid);
     Player::Place from_place= getCardPlace(eid);
+
+    // Equipment and delayed tricks are public areas. If such a card is moved
+    // through a path marked as hidden, observers would otherwise receive only
+    // moveNCards, which models the source as a hand card and leaves the visible
+    // equipment/judging item stale on their clients.
+    bool public_area_move = (place == Player::Equip || place == Player::Judging);
+    if(card->isVirtualCard()){
+        foreach(int subcard, card->getSubcards()){
+            Player::Place source_place = getCardPlace(subcard);
+            if(source_place == Player::Equip || source_place == Player::Judging){
+                public_area_move = true;
+                break;
+            }
+        }
+    }else if(from_place == Player::Equip || from_place == Player::Judging)
+        public_area_move = true;
+
+    if(public_area_move)
+        open = true;
+
     if(!from || !to)
         open = true;
 
@@ -3566,6 +3586,7 @@ void Room::takeAG(ServerPlayer *player, int card_id){
         player->addCard(Sanguosha->getCard(card_id), Player::Hand);
         setCardMapping(card_id, player, Player::Hand);
         broadcastInvoke("takeAG", QString("%1:%2").arg(player->objectName()).arg(card_id));
+        broadcastProperty(player, "handcard", QString::number(player->getHandcardNum()));
         player->invoke("disableAG", "true");
         CardMoveStruct move;
         move.from = NULL;

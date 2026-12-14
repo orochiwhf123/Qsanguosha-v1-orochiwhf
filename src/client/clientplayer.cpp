@@ -19,6 +19,9 @@ ClientPlayer::ClientPlayer(Client *client)
 
 void ClientPlayer::handCardChange(int delta){
     handcard_num += delta;
+
+    if(delta != 0)
+        emit handcard_changed();
 }
 
 int ClientPlayer::aliveCount() const{
@@ -35,11 +38,13 @@ void ClientPlayer::addCard(const Card *card, Place place){
             if(card)
                 known_cards << card;
             handcard_num++;
+            emit handcard_changed();
             break;
         }
     case Equip: {
             const EquipCard *equip = qobject_cast<const EquipCard*>(card);
             setEquip(equip);
+            emit equip_changed();
             break;
         }
     case Judging:{
@@ -70,11 +75,13 @@ void ClientPlayer::removeCard(const Card *card, Place place){
             handcard_num--;
             if(card)
                 known_cards.removeOne(card);
+            emit handcard_changed();
             break;
         }
     case Equip:{
             const EquipCard *equip = qobject_cast<const EquipCard*>(card);
             removeEquip(equip);
+            emit equip_changed();
             break;
         }
     case Judging:{
@@ -130,7 +137,11 @@ QString ClientPlayer::getDeathPixmapPath() const{
 }
 
 void ClientPlayer::setHandcardNum(int n){
+    if(handcard_num == n)
+        return;
+
     handcard_num = n;
+    emit handcard_changed();
 }
 
 QString ClientPlayer::getGameMode() const{
