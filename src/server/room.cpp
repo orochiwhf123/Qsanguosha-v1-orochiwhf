@@ -2622,6 +2622,8 @@ void Room::drawCards(ServerPlayer *player, int n, const QString &reason){
     }else
         broadcastInvoke("drawNCards", draw_str, player);
 
+    broadcastProperty(player, "handcard", QString::number(player->getHandcardNum()));
+
     QVariant data = QVariant::fromValue(n);
     thread->trigger(CardDrawnDone, player, data);
 }
@@ -2900,6 +2902,14 @@ void Room::doMove(const CardMoveStruct &move, const QSet<ServerPlayer *> &scope)
     }else{
         broadcastInvoke("moveCard", move_str);
     }
+
+    // Hand sizes are public even when the concrete cards are hidden. Sync the
+    // authoritative server value after every move to prevent one missed
+    // incremental update from leaving a client counter permanently stale.
+    if(move.to)
+        broadcastProperty(move.to, "handcard", QString::number(move.to->getHandcardNum()));
+    if(move.from && move.from != move.to)
+        broadcastProperty(move.from, "handcard", QString::number(move.from->getHandcardNum()));
 
     if(move.from){
         CardMoveStar move_star = &move;

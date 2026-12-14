@@ -1,5 +1,12 @@
 sgs.ai_skill_invoke.jianxiong = function(self, data)
-	return not sgs.Shit_HasShit(data:toCard())
+	local card = data:toCard()
+	self.jianxiong_prefer_weak_target = card and (
+		card:inherits("Slash") or
+		card:inherits("Duel") or
+		card:inherits("FireAttack") or
+		card:objectName() == "fire_attack"
+	)
+	return not sgs.Shit_HasShit(card)
 end
 
 sgs.ai_skill_choice.jianxiong = function(self, choice)
@@ -8,6 +15,39 @@ end
 
 sgs.ai_skill_playerchosen.jianxionguse = function(self, targets)
 	local targets=sgs.QList2Table(targets)
+
+	-- 奸雄AI：受到杀（含属性杀）、决斗、火攻伤害时，
+	-- 优先选择体力和手牌综合资源最少的敌方。
+	if self.jianxiong_prefer_weak_target then
+		local enemies = {}
+		local seen = {}
+		for _, target in ipairs(targets) do
+			if self:isEnemy(target) and not seen[target:objectName()] then
+				table.insert(enemies, target)
+				seen[target:objectName()] = true
+			end
+		end
+
+		self.jianxiong_prefer_weak_target = false
+		if #enemies > 0 then
+			table.sort(enemies, function(a, b)
+				local value_a = sgs.getValue(a)
+				local value_b = sgs.getValue(b)
+				if value_a ~= value_b then
+					return value_a < value_b
+				end
+				if a:getHp() ~= b:getHp() then
+					return a:getHp() < b:getHp()
+				end
+				if a:getHandcardNum() ~= b:getHandcardNum() then
+					return a:getHandcardNum() < b:getHandcardNum()
+				end
+				return a:getSeat() < b:getSeat()
+			end)
+			return enemies[1]
+		end
+	end
+
 	for _,target in ipairs(targets) do
 			if self:isEnemy(target) then
 				return target
