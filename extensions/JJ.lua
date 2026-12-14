@@ -682,6 +682,7 @@ moulue=sgs.CreateTriggerSkill{
 		local judge = data:toJudge()
 		local splayer=room:findPlayerBySkillName(self:objectName())
 		if not splayer then return end
+		if not judge.card then return false end
 		if not splayer:askForSkillInvoke(self:objectName()) then return end
 		
 		local card = judge.card
@@ -752,7 +753,7 @@ skyming=sgs.CreateTriggerSkill{
 cuanxincard=sgs.CreateSkillCard{
 	name="cuanxincard",
 	target_fixed=false,
-	will_throw=true,
+	will_throw=false,
 	filter = function(self, targets, to_select, player)
 		return #targets==0 and to_select:objectName()~=player:objectName() and to_select:getHandcardNum() > 0
 	end,
@@ -769,8 +770,9 @@ cuanxincard=sgs.CreateSkillCard{
 		room:showAllCards(target,source)
 		for i = 1, 1, 1 do
 		if source:isKongcheng() then return end
-		room:obtainCard(target,room:askForCardChosen(target,source,"h","~~~"))--前面加对象是获得
+		room:obtainCard(target,room:askForCardChosen(target,source,"h","cuanxin_pick"))--前面加对象是获得
 		end
+		source:invoke("clearAG")
 		local recover=sgs.RecoverStruct()
 			recover.recover=1
 			recover.card=nil
@@ -803,7 +805,7 @@ cuanxincard=sgs.CreateSkillCard{
             card_id=room:askForAG(source, card_ids, true, self:objectName())
 			source:invoke("clearAG")
             if card_id == -1 then
-                break
+                return
             else
                 newcard=sgs.Sanguosha:getCard(card_id)
 					source:obtainCard(newcard)
@@ -1853,7 +1855,7 @@ sgs.LoadTranslationTable{
 ["$cuanxin2"]="以利驱之，一计缓兵。",
 ["$cuanxin3"]="羽翼既失，瓮中捉鳖。",
 ["cuanxincard"] = "篡心", 
-["~~~"] = "请选择对方的一张手牌", 
+["cuanxin_pick"] = "请选择对方的一张手牌",
 ["tana"] = "目标获得你1张手牌，你回复１点体力", 
 ["wona"] = "你获得目标1张手牌，其回复１点体力", 
 [":cuanxin"] = "<font color=\"green\"><b>出牌阶段限一次</b></font>：你可以观看一名其他角色的手牌并选择一项：\n★其获得你1张手牌，你回复1点体力\n★你获得其1张手牌，其回复1点体力。\n<font color=\"red\"><b>你与该角色的手牌数均须≥1</b></font>", 
