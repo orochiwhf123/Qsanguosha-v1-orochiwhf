@@ -2906,15 +2906,8 @@ void RoomScene::revivePlayer(const QString &who){
 
 void RoomScene::takeAmazingGrace(const ClientPlayer *taker, int card_id){
     CardItem *copy = card_container->take(taker, card_id);
-    if(copy == NULL){
-        // The AG container may already have been cleared or may not contain
-        // this card on a particular client. The authoritative hand count has
-        // already changed in ClientPlayer, so still create the visible card
-        // item instead of silently dropping the client-side hand update.
-        copy = new CardItem(Sanguosha->getCard(card_id));
-        copy->setPos(room_layout->drawpile);
-        copy->setEnabled(false);
-    }
+    if(copy == NULL)
+        return;
 
     addItem(copy);
 
@@ -2925,13 +2918,6 @@ void RoomScene::takeAmazingGrace(const ClientPlayer *taker, int card_id){
         log_box->appendLog(type, from_general, QStringList(), card_str);
 
         putCardItem(taker, Player::Hand, copy);
-        if(taker == Self)
-            dashboard->refresh();
-        else{
-            Photo *photo = name2photo.value(taker->objectName(), NULL);
-            if(photo)
-                photo->refresh();
-        }
     }else
         putCardItem(NULL, Player::DiscardedPile, copy);
 }
