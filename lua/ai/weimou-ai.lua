@@ -126,17 +126,8 @@ sgs.ai_skill_playerchosen.huodeyizhangpaixuanren = function(self, targets)
     return weimou_enemy(self, targets, "defense")
 end
 
--- 五谋程昱：尽辅只返还友方装备；刚戾只拼低价值牌；遗志拆敌方装备。
+-- 五谋程昱：尽辅只返还友方装备。
 sgs.ai_skill_invoke.baoquan = true
-sgs.ai_skill_invoke.diandan = function(self)
-    for _, enemy in ipairs(self.enemies) do
-        if enemy:hasEquip() then return true end
-    end
-    return false
-end
-sgs.ai_skill_playerchosen.diandan = function(self, targets)
-    return weimou_enemy(self, targets, "defense")
-end
 
 -- 补齐五谋扩展遗漏的主动视图技和响应技。
 sgs.ai_skill_invoke.thchuangxin = function(self)
@@ -215,25 +206,6 @@ sgs.ai_skill_use_func["#quanbiancard"] = function(card, use, self)
     use.card = card
 end
 
-local diandan_skill = {name = "diandan"}
-table.insert(sgs.ai_skills, diandan_skill)
-diandan_skill.getTurnUseCard = function(self)
-    if self.player:getMark("@diandan") <= 0 then return nil end
-    for _, enemy in ipairs(self.enemies) do
-        if enemy:hasEquip() then return sgs.Card_Parse("#diandan:.:") end
-    end
-end
-sgs.ai_skill_use_func["#diandan"] = function(card, use, self)
-    local candidates = {}
-    for _, enemy in ipairs(self.enemies) do
-        if enemy:hasEquip() then table.insert(candidates, enemy) end
-    end
-    if #candidates == 0 then return end
-    self:sort(candidates, "defense")
-    use.card = card
-    if use.to then use.to:append(candidates[1]) end
-end
-
 local luaquhu_skill = {name = "LuaQuhu"}
 table.insert(sgs.ai_skills, luaquhu_skill)
 luaquhu_skill.getTurnUseCard = function(self)
@@ -271,5 +243,5 @@ end
 -- 五谋荀攸：二牌以内优先红色万箭/黑色南蛮，愚乱优先拆伤害来源。
 -- 五谋郭嘉：奇谋使用低价值高点数牌，胜后偷牌，败后优先给低价值牌。
 -- 五谋贾诩：权变同色取牌或失血，异色比较万箭/南蛮的有效人数。
--- 五谋程昱：尽辅返还友方装备，刚戾按手牌质量拼点，遗志拆关键装备。
+-- 五谋程昱：尽辅返还友方装备，刚戾按手牌质量拼点。
 
