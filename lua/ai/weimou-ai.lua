@@ -31,10 +31,11 @@ local function weimou_enemy(self, targets, sort_key)
     return list[1]
 end
 
--- 五谋荀彧：手牌少时选择奇策，否则驱虎；吞狼选敌方组合。
+-- 五谋荀彧：双计仅在弃置后仍有手牌时发动，固定获得奇策；
+-- 吞狼选敌方组合。
 sgs.ai_skill_choice.thchuangxin = function(self, choices)
-    if self.player:getHandcardNum() <= 2 and choices:match("qice") then return "qice" end
-    return choices:match("LuaQuhu") and "LuaQuhu" or choices:split("+")[1]
+    if choices:match("qice") then return "qice" end
+    return "."
 end
 sgs.ai_skill_invoke.thexi = function(self)
     return #self.enemies >= 2 and self.player:getHandcardNum() > 0
@@ -131,20 +132,21 @@ sgs.ai_skill_invoke.baoquan = true
 
 -- 补齐五谋扩展遗漏的主动视图技和响应技。
 sgs.ai_skill_invoke.thchuangxin = function(self)
-    return not self.player:isNude()
+    return self.player:getHandcardNum() > 1
 end
 sgs.ai_skill_use["@@thchuangxin"] = function(self)
-    local cards = sgs.QList2Table(self.player:getCards("he"))
+    if self.player:getHandcardNum() <= 1 then return "." end
+    local cards = sgs.QList2Table(self.player:getHandcards())
     self:sortByUseValue(cards, true)
-    local ids = {}
+    local subcard
     for _, card in ipairs(cards) do
         if not self.player:isLocked(card) then
-            table.insert(ids, card:getEffectiveId())
-            if #ids == 2 then break end
+            subcard = card
+            break
         end
     end
-    if #ids == 0 then return "." end
-    return "#thchuangxincard:" .. table.concat(ids, "+") .. ":->."
+    if not subcard then return "." end
+    return "#thchuangxincard:" .. subcard:getEffectiveId() .. ":->."
 end
 
 sgs.ai_skill_use["@@thexi"] = function(self)
