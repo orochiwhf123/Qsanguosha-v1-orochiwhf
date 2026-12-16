@@ -2561,12 +2561,16 @@ function SmartAI:askForYiji(card_ids)
 	end
 
 	local cards = {}
+	local allowed_card_ids = {}
 	for _, card_id in ipairs(card_ids) do
 		table.insert(cards, sgs.Sanguosha:getCard(card_id))
+		allowed_card_ids[card_id] = true
 	end
 
 	local card, friend = self:getCardNeedPlayer(cards)
-	if card and friend then return friend, card:getId() end
+	if card and friend and allowed_card_ids[card:getId()] then
+		return friend, card:getId()
+	end
 	if #self.friends > 1 and self:getOverflow() > 0 then
 		self:sort(self.friends, "handcard")
 		for _, afriend in ipairs(self.friends) do

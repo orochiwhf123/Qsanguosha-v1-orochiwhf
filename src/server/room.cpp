@@ -3670,7 +3670,7 @@ bool Room::askForYiji(ServerPlayer *guojia, QList<int> &cards){
     if(ai){
         int card_id;
         ServerPlayer *who = ai->askForYiji(cards, card_id);
-        if(who){
+        if(who && cards.contains(card_id)){
             cards.removeOne(card_id);
             moveCardTo(Sanguosha->getCard(card_id), who, Player::Hand, false);
             return true;

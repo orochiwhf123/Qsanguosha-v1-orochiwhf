@@ -578,7 +578,9 @@ SavageAssault::SavageAssault(Suit suit, int number)
 
 void SavageAssault::onEffect(const CardEffectStruct &effect) const{
     Room *room = effect.to->getRoom();
-    const Card *slash = room->askForCard(effect.to, "slash", "savage-assault-slash:" + effect.from->objectName());
+    const Card *slash = room->askForCard(effect.to, "slash",
+                                         "savage-assault-slash:" + effect.from->objectName(),
+                                         QVariant::fromValue(effect));
     if(slash)
         room->setEmotion(effect.to, "killer");
     else{
@@ -605,7 +607,9 @@ ArcheryAttack::ArcheryAttack(Card::Suit suit, int number)
 
 void ArcheryAttack::onEffect(const CardEffectStruct &effect) const{
     Room *room = effect.to->getRoom();
-    const Card *jink = room->askForCard(effect.to, "jink", "archery-attack-jink:" + effect.from->objectName());
+    const Card *jink = room->askForCard(effect.to, "jink",
+                                        "archery-attack-jink:" + effect.from->objectName(),
+                                        QVariant::fromValue(effect));
     if(jink){
         if(jink->getSkillName() != "eight_diagram" && jink->getSkillName() != "bazhen")
             room->setEmotion(effect.to, "jink");

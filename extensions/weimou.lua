@@ -1075,7 +1075,7 @@ baoquan = sgs.CreateTriggerSkill
 		--or card:inherits("BasicCard")) and not card:inherits("analeptic") 
 		if room:getCardPlace(card:getEffectiveId()) == sgs.Player_DiscardedPile and (card:inherits("EquipCard")) then
 		
-		if not room:askForSkillInvoke(pl, "baoquan") then return false end 	
+		if not room:askForSkillInvoke(pl, "baoquan", data) then return false end 	
 
 		local cardd=room:askForCard(pl,".","h~~")
 	if cardd==nil then return false end

@@ -615,19 +615,16 @@ yingcai = sgs.CreateTriggerSkill{
 		local judge = data:toJudge()
 		
 		if event == sgs.FinishJudge then
-		
-		data_card = sgs.QVariant(0)
-		data_card:setValue(judge.card)
-	    --player:obtainCard(judge.card)
-		
 		local cardtwo = sgs.Sanguosha:getCard(room:drawCard())
-		room:moveCardTo(cardtwo,nil,sgs.Player_Special,true)
+		room:showCard(player, cardtwo:getId())
         room:getThread():delay()
 		if cardtwo:sameColorWith(judge.card) then 
-		player:obtainCard(cardtwo)
+			room:obtainCard(player, cardtwo, true)
+		else
+			room:throwCard(cardtwo)
 		end
 		
-	    return true
+	    return false
 		end
 		
 		return false

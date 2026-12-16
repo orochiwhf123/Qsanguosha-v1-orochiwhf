@@ -31,6 +31,17 @@ local function weimou_enemy(self, targets, sort_key)
     return list[1]
 end
 
+local function weimou_thexi_has_enemy_pair(self)
+    local count = 0
+    for _, enemy in ipairs(self.enemies) do
+        if not enemy:isKongcheng() then
+            count = count + 1
+            if count >= 2 then return true end
+        end
+    end
+    return false
+end
+
 -- 五谋荀彧：双计仅在弃置后仍有手牌时发动，固定获得奇策；
 -- 吞狼选敌方组合。
 sgs.ai_skill_choice.thchuangxin = function(self, choices)
@@ -38,7 +49,8 @@ sgs.ai_skill_choice.thchuangxin = function(self, choices)
     return "."
 end
 sgs.ai_skill_invoke.thexi = function(self)
-    return #self.enemies >= 2 and self.player:getHandcardNum() > 0
+    return weimou_thexi_has_enemy_pair(self)
+        and self.player:getHandcardNum() > 0
 end
 sgs.ai_skill_playerchosen.thexi = function(self, targets)
     return weimou_enemy(self, targets, "handcard")
@@ -128,7 +140,13 @@ sgs.ai_skill_playerchosen.huodeyizhangpaixuanren = function(self, targets)
 end
 
 -- 五谋程昱：尽辅只返还友方装备。
-sgs.ai_skill_invoke.baoquan = true
+sgs.ai_skill_invoke.baoquan = function(self, data)
+    if not data then return false end
+    local move = data:toCardMove()
+    if not move or not move.from then return false end
+    return move.from:objectName() ~= self.player:objectName()
+        and self:isFriend(move.from)
+end
 
 -- 补齐五谋扩展遗漏的主动视图技和响应技。
 sgs.ai_skill_invoke.thchuangxin = function(self)

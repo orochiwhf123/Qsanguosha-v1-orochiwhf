@@ -144,10 +144,37 @@ sgs.ai_cardneed.dinglue = function(to, card)
     return to:getHandcardNum() < to:getHp() + 1 and card:getTypeId() ~= sgs.Card_Equip
 end
 
--- 狄青：梅花牌价值提高；定略换掉低效用牌。
+-- 狄青：定略只替换真正低价值的已摸牌。
+-- 原本已有闪时，新摸到的闪可替换；酒和无懈可击视为低价值。
+local function myz_has_original_jink(self)
+    for _, card in sgs.qlist(self.player:getHandcards()) do
+        if card:inherits("Jink")
+            and not self.player:hasFlag("dinglueCard:" .. card:getId()) then
+            return true
+        end
+    end
+    return false
+end
+
+local function myz_dinglue_is_replaceable(self, card)
+    if card:inherits("Analeptic") or card:inherits("Nullification") then
+        return true
+    end
+    if card:inherits("Jink") then
+        return myz_has_original_jink(self)
+    end
+    if card:inherits("Peach") or card:inherits("ExNihilo") then
+        return false
+    end
+    if self:getKeepValue(card, {}) >= 3 then return false end
+    if self:getUseValue(card) >= 5 then return false end
+    return true
+end
+
 sgs.ai_skill_invoke.dinglue = function(self)
     for _, card in sgs.qlist(self.player:getHandcards()) do
-        if self:getUseValue(card) < 2 and card:getSuit() ~= sgs.Card_Club then
+        if self.player:hasFlag("dinglueCard:" .. card:getId())
+            and myz_dinglue_is_replaceable(self, card) then
             return true
         end
     end
@@ -159,18 +186,52 @@ end
 sgs.ai_skill_use["@dinglue"] = function(self)
     local marked = {}
     for _, card in sgs.qlist(self.player:getHandcards()) do
-        if self.player:hasFlag("dinglueCard:" .. card:getId()) then
+        if self.player:hasFlag("dinglueCard:" .. card:getId())
+            and myz_dinglue_is_replaceable(self, card) then
             table.insert(marked, card)
         end
     end
     if #marked == 0 then return "." end
-    self:sortByUseValue(marked, true)
+    self:sortByKeepValue(marked, false, {})
     local ids = {}
     for _, card in ipairs(marked) do
         table.insert(ids, card:getEffectiveId())
         if #ids >= 2 then break end
     end
     return "#dinglue:" .. table.concat(ids, "+") .. ":->."
+end
+
+-- 狄青：骁勇会让普通梅花杀、南蛮和万箭的伤害减为0，因此不响应。
+-- 梅花决斗仍走普通的响应逻辑；酒杀伤害即使减1后仍会受伤，仍应响应。
+local function myz_xiaoyong_ignores_club_aoe(self, data)
+    if not self.player:hasSkill("xiaoyong") or not data then return false end
+    local effect = data:toCardEffect()
+    return effect and effect.card and effect.card:getSuit() == sgs.Card_Club
+end
+
+local myz_original_savage_cardask = sgs.ai_skill_cardask["savage-assault-slash"]
+sgs.ai_skill_cardask["savage-assault-slash"] = function(self, data, pattern, target)
+    if myz_xiaoyong_ignores_club_aoe(self, data) then return "." end
+    return myz_original_savage_cardask(self, data, pattern, target)
+end
+
+local myz_original_archery_cardask = sgs.ai_skill_cardask["archery-attack-jink"]
+sgs.ai_skill_cardask["archery-attack-jink"] = function(self, data, pattern, target)
+    if myz_xiaoyong_ignores_club_aoe(self, data) then return "." end
+    return myz_original_archery_cardask(self, data, pattern, target)
+end
+
+local myz_original_slash_jink = sgs.ai_skill_cardask["slash-jink"]
+sgs.ai_skill_cardask["slash-jink"] = function(self, data, pattern, target)
+    if self.player:hasSkill("xiaoyong") and data then
+        local effect = data:toSlashEffect()
+        local slash = effect and effect.slash
+        if slash and slash:getSuit() == sgs.Card_Club
+            and not slash:hasFlag("drank") then
+            return "."
+        end
+    end
+    return myz_original_slash_jink(self, data, pattern, target)
 end
 
 -- 刘谌：战绝只在手牌价值低或能直接获胜时发动。

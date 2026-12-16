@@ -362,13 +362,63 @@ qice_skill.getTurnUseCard=function(self)
 	end
 end
 
-sgs.ai_skill_use_func.QiceCard=function(card,use,self)
+local qice_use_card=function(card,use,self)
 	local userstring=card:toString()
 	userstring=(userstring:split(":"))[2]
 	local qicecard=sgs.Sanguosha:cloneCard(userstring, card:getSuit(), card:getNumber())
 	self:useTrickCard(qicecard,use)
 	if not use.card then return end
 	use.card=card
+end
+
+-- 五谋荀彧通过“双计”获得的奇策使用当前全部手牌。
+-- 先用普通可用牌降低手牌成本；两张且可吞狼时保留到结束阶段。
+local function weimou_thexi_has_enemy_pair(self)
+	local count = 0
+	for _, enemy in ipairs(self.enemies) do
+		if not enemy:isKongcheng() then
+			count = count + 1
+			if count >= 2 then return true end
+		end
+	end
+	return false
+end
+
+local function weimou_has_ordinary_turn_use(self)
+	for _, card in ipairs(self.toUse or {}) do
+		if not card:inherits("QiceCard")
+			and not self.player:isJilei(card)
+			and not self.player:isLocked(card) then
+			return true
+		end
+	end
+	return false
+end
+
+sgs.ai_skill_use_func.QiceCard=function(card,use,self)
+	if self.player:hasSkill("thchuangxin") then
+		local handcard_num = self.player:getHandcardNum()
+		local thexi_ready = weimou_thexi_has_enemy_pair(self)
+		local allow_qice
+
+		if handcard_num <= 0 then
+			allow_qice = false
+		elseif handcard_num == 1 then
+			allow_qice = true
+		elseif handcard_num == 2 then
+			allow_qice = not thexi_ready
+		else
+			allow_qice = not weimou_has_ordinary_turn_use(self)
+				and not thexi_ready
+		end
+
+		if not allow_qice then
+			use.card = nil
+			return
+		end
+	end
+
+	qice_use_card(card, use, self)
 end
 
 sgs.ai_use_priority.QiceCard = 1.5
