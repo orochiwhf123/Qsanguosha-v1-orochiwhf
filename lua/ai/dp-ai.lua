@@ -395,20 +395,23 @@ end
 
 --’‘π„
 --Ω∑Õº
-sgs.ai_skill_invoke.luajt_trs=function(self,data)
-	local pfc=self.room:getOtherPlayers(self.player)
-	local pfc_t=self.room:getOtherPlayers(self.player)
-	for _,p in sgs.qlist(pfc_t) do
-		--if not self.player:canSlash(p) then pfc:removeOne(p) end
-        if not self.player:inMyAttackRange(p) then pfc:removeOne(p) end		
+local function dp_jiaotu_has_enemy_target(self)
+	for _, player in sgs.qlist(self.room:getOtherPlayers(self.player)) do
+		if self:isEnemy(player) and self.player:inMyAttackRange(player) then
+			return true
+		end
 	end
-	return pfc:length()~=0
+	return false
+end
+
+sgs.ai_skill_invoke.luajt_trs=function(self,data)
+	return dp_jiaotu_has_enemy_target(self)
 end
 sgs.ai_skill_playerchosen.luajt_trs=function(self,targets)
 	local ps=sgs.QList2Table(targets)
 	self:sort(ps,"threat")
 	for var=1,#ps,1 do
-		if not self:isFriend(ps[var]) then return ps[var] end
+		if self:isEnemy(ps[var]) then return ps[var] end
 	end
 end
 
