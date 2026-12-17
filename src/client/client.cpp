@@ -732,20 +732,36 @@ void Client::selectChoice(){
 }
 
 void Client::askForChoice(const QString &ask_str){
-    QRegExp rx("([\\w-]+):(.+)");
-
-    if(!rx.exactMatch(ask_str))
+    int first_colon = ask_str.indexOf(':');
+    if(first_colon <= 0)
         return;
 
-    QStringList words = rx.capturedTexts();
-    QString skill_name = words.at(1);
-    QStringList options = words.at(2).split("+");
+    QString skill_name = ask_str.left(first_colon);
+    QString payload = ask_str.mid(first_colon + 1);
+    int second_colon = payload.indexOf(':');
+    QString choice_str = second_colon == -1 ? payload : payload.left(second_colon);
+    QString prompt;
+
+    if(second_colon != -1){
+        QByteArray encoded_prompt = payload.mid(second_colon + 1).toLatin1();
+        prompt = QString::fromUtf8(QByteArray::fromBase64(encoded_prompt));
+    }
+
+    QStringList options = choice_str.split("+");
+    if(options.isEmpty() || options.first().isEmpty())
+        return;
 
     QDialog *dialog = new QDialog;
     dialog->setWindowTitle(Sanguosha->translate(skill_name));
 
     QVBoxLayout *layout = new QVBoxLayout;
-    layout->addWidget(new QLabel(tr("Please choose:")));
+    QLabel *prompt_label = new QLabel;
+    prompt_label->setWordWrap(true);
+    if(prompt.isEmpty())
+        prompt_label->setText(tr("Please choose:"));
+    else
+        prompt_label->setText(prompt);
+    layout->addWidget(prompt_label);
 
     foreach(QString option, options){
         CommandLinkButton *button = new CommandLinkButton;

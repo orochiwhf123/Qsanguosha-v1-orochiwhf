@@ -406,7 +406,7 @@ askForChoice 用于询问选择技能的选项，例如董卓的崩坏，
 有流失体力和减少体力上限2个选项
 
 ------------------
-askForChoice <skill_name>:<choice_list>
+askForChoice <skill_name>:<choice_list>[:<base64_prompt>]
 ------------------
 
 * skill_name:
@@ -414,6 +414,9 @@ askForChoice <skill_name>:<choice_list>
 
 * choice_list:
 	选项，同理用+连接
+
+* base64_prompt:
+	可选的提示文本，由服务端按 UTF-8 编码后再做 Base64；旧格式不包含此段
 
 例子:
 -----------------

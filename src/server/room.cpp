@@ -584,17 +584,26 @@ bool Room::askForSkillInvoke(ServerPlayer *player, const QString &skill_name, co
 }
 
 QString Room::askForChoice(ServerPlayer *player, const QString &skill_name, const QString &choices, const QVariant &data){
+    return askForChoice(player, skill_name, choices, data, QString());
+}
+
+QString Room::askForChoice(ServerPlayer *player, const QString &skill_name, const QString &choices, const QVariant &data, const QString &prompt){
     AI *ai = player->getAI();
     QString answer;
     if(ai)
         answer = ai->askForChoice(skill_name, choices, data);
     else{
         QString ask_str = QString("%1:%2").arg(skill_name).arg(choices);
+        if(!prompt.isEmpty()){
+            QByteArray encoded_prompt = prompt.toUtf8().toBase64();
+            ask_str.append(":");
+            ask_str.append(QString::fromUtf8(encoded_prompt));
+        }
         player->invoke("askForChoice", ask_str);
         getResult("selectChoiceCommand", player);
 
         if(result.isEmpty())
-            return askForChoice(player, skill_name, choices);
+            return askForChoice(player, skill_name, choices, data, prompt);
 
         if(result == "."){
             const Skill *skill = Sanguosha->getSkill(skill_name);

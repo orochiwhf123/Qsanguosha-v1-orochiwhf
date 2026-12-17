@@ -738,7 +738,8 @@ public:
             QString choice;
             if (choicelist.length() >=2){
                 QVariant data = QVariant::fromValue(no_basic);
-                choice = room->askForChoice(victim, "zhaolie", choicelist.join("+"), data);
+                QString prompt = Sanguosha->translate("zhaolie:choice_prompt").arg(no_basic);
+                choice = room->askForChoice(victim, "zhaolie", choicelist.join("+"), data, prompt);
             }
             else{
                 choice = "damage";

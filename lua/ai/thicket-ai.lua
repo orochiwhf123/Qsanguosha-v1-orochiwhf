@@ -113,13 +113,8 @@ end
 
 sgs.ai_skill_invoke.lieren = function(self, data)
 	local damage = data:toDamage()
-	if self:isEnemy(damage.to) then
-		if self.player:getHandcardNum()>=self.player:getHp() then return true
-		else return false
-		end
-	end
-
-	return false
+	-- 对敌人无条件发动，不再比较祝融的手牌数与体力值。
+	return self:isEnemy(damage.to)
 end
 
 function sgs.ai_skill_pindian.lieren(minusecard, self, requestor)
