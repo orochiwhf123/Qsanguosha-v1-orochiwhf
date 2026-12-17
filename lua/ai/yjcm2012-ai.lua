@@ -438,9 +438,45 @@ sgs.ai_skill_invoke.zhenlie = function(self, data)
 	end
 end
 
+local function getMijiRecipient(self)
+	local targets = {}
+	local seen = {}
+	for _, friend in ipairs(self.friends_noself) do
+		table.insert(targets, friend)
+		seen[friend:objectName()] = true
+	end
+
+	-- 唯一存活的反贼与内奸在对抗主忠势力时可互为临时合作方。
+	if self.player:getRole() == "rebel" and sgs.current_mode_players["rebel"] == 1 then
+		for _, player in sgs.qlist(self.room:getOtherPlayers(self.player)) do
+			if player:getRole() == "renegade" and not seen[player:objectName()] then
+				table.insert(targets, player)
+			end
+		end
+	elseif self.player:getRole() == "renegade" and sgs.current_mode_players["rebel"] == 1 then
+		for _, player in sgs.qlist(self.room:getOtherPlayers(self.player)) do
+			if player:getRole() == "rebel" and not seen[player:objectName()] then
+				table.insert(targets, player)
+			end
+		end
+	end
+
+	if #targets == 0 then return nil end
+	self:sort(targets, "defense")
+	return targets[1]
+end
+
+sgs.ai_skill_choice.miji = function(self, choices)
+	if not getMijiRecipient(self) then
+		return "cancel"
+	end
+	return sgs.Sanguosha:getSkill("miji"):getDefaultChoice(self.player)
+end
+
 sgs.ai_skill_use["@@miji!"] = function(self, prompt)
 	local x = self.player:getMark("miji")
-	self:sort(self.friends_noself, "defense")
+	local target = getMijiRecipient(self)
+	if not target then return "." end
 
 	local cards = self.player:getHandcards()
 	cards = sgs.QList2Table(cards)
@@ -450,7 +486,7 @@ sgs.ai_skill_use["@@miji!"] = function(self, prompt)
 		table.insert(card_ids, cards[i]:getEffectiveId())
 	end
 
-	return "@MijiCard=" .. table.concat(card_ids, "+") .. "->" .. self.friends[1]:objectName()
+	return "@MijiCard=" .. table.concat(card_ids, "+") .. "->" .. target:objectName()
 end
 
 sgs.ai_skill_invoke.qianxi = function(self, data)

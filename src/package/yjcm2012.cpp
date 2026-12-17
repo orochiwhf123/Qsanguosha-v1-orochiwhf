@@ -38,8 +38,14 @@ bool MijiCard::targetFilter(const QList<const Player *> &targets, const Player *
     return targets.isEmpty() && to_select != Self;
 }
 
-void MijiCard::use(Room *room, ServerPlayer *, const QList<ServerPlayer *> &targets) const{
-    ServerPlayer *beggar = targets.first();
+void MijiCard::use(Room *room, ServerPlayer *wangyi, const QList<ServerPlayer *> &targets) const{
+    ServerPlayer *beggar = targets.isEmpty() ? NULL : targets.first();
+    if(beggar == NULL || beggar == wangyi){
+        QList<ServerPlayer *> other_players = room->getOtherPlayers(wangyi);
+        beggar = other_players.isEmpty() ? NULL : other_players.first();
+    }
+    if(beggar == NULL)
+        return;
 
     room->moveCardTo(this, beggar, Player::Hand, false);
     room->setEmotion(beggar, "draw-card");
