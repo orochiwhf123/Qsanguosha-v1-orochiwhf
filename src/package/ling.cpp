@@ -71,6 +71,8 @@ public:
 };
 NeoFanjianCard::NeoFanjianCard(){
     once = true;
+    // “反间”的牌在发动时已经选入子牌中，结算由目标获得，不能在使用时自动弃置。
+    will_throw = false;
 }
 
 void NeoFanjianCard::onEffect(const CardEffectStruct &effect) const{
@@ -78,7 +80,10 @@ void NeoFanjianCard::onEffect(const CardEffectStruct &effect) const{
     ServerPlayer *target = effect.to;
     Room *room = zhouyu->getRoom();
 
-    int card_id = room->askForCardChosen(zhouyu, zhouyu, "h", "neofanjian");
+    // 直接使用发动“反间”时选定的实体牌，避免 AI 或玩家结算时再次选牌。
+    if(getSubcards().isEmpty())
+        return;
+    int card_id = getSubcards().first();
     const Card *card = Sanguosha->getCard(card_id);
     Card::Suit suit = room->askForSuit(target, "neofanjian");
 	room->playSkillEffect(objectName());
@@ -103,9 +108,9 @@ void NeoFanjianCard::onEffect(const CardEffectStruct &effect) const{
     }
 }
 
-class NeoFanjian:public ZeroCardViewAsSkill{
+class NeoFanjian:public OneCardViewAsSkill{
 public:
-    NeoFanjian():ZeroCardViewAsSkill("neofanjian"){
+    NeoFanjian():OneCardViewAsSkill("neofanjian"){
 
     }
 
@@ -113,8 +118,16 @@ public:
         return !player->isKongcheng() && ! player->hasUsed("NeoFanjianCard");
     }
 
-    virtual const Card *viewAs() const{
-        return new NeoFanjianCard;
+    virtual bool viewFilter(const CardItem *card) const{
+        // 只能选择手牌，不能选择装备区里的牌。
+        return !card->isEquipped();
+    }
+
+    virtual const Card *viewAs(CardItem *ori) const{
+        // 把选中的实体牌绑定到“反间”技能牌上，由 onEffect 直接展示并交付。
+        NeoFanjianCard *card = new NeoFanjianCard;
+        card->addSubcard(ori->getFilteredCard());
+        return card;
     }
 };
 

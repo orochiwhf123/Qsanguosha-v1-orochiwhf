@@ -397,18 +397,22 @@ public:
         frequency = Frequent;
     }
 	
+	// 胆守需要监听全场的伤害和阶段事件，因此这里返回全局可触发；
+	// 朱然本人是否存活由 trigger() 内查询并判空处理。
 	virtual bool triggerable(const ServerPlayer *target) const{
 		return target != NULL;
     }
 	
     virtual bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const{
 	   ServerPlayer *zr = room->findPlayerBySkillName(objectName());
+	   // 朱然阵亡后不在存活角色列表中，查询结果可能为空，后续访问前必须判空。
        if(event == DamageDone){
             DamageStruct damage = data.value<DamageStruct>();
             if(damage.from && damage.from->isAlive() && damage.from == room->getCurrent())
 				room->setPlayerMark(damage.from, "danshou_damage", damage.from->getMark("danshou_damage") + damage.damage);
         }
-			else if(event == PhaseEnd && zr->getPhase() == Player::Play){
+			// 朱然死亡后，当前回合仍可能继续进入 PhaseEnd；先判空，避免访问空指针。
+			else if(event == PhaseEnd && zr != NULL && zr->getPhase() == Player::Play){
                 if(zr->getMark("danshou_damage") >= zr->getLostHp() && zr->askForSkillInvoke(objectName())){
                    room->playSkillEffect(objectName());
                    zr->drawCards(2);

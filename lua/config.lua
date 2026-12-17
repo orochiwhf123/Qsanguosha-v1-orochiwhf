@@ -143,9 +143,9 @@ scenario = { -- 非身份局模式下的一些设置
 }
 ban_list = { -- 初始禁表设置
 	roles_ban = { -- 身份局单禁
-	    "zhouyu",
+	    --"zhouyu",
 		"guanping",
-		"zhuran",
+		--"zhuran",
 		"axiuluo",
 		"shenzhonghui",
 		"wanghaifeng",
@@ -153,7 +153,7 @@ ban_list = { -- 初始禁表设置
 		"xiahouen",
 		"shenhuanggai",
 		"hanba",
-	    "neo_zhouyu",
+	    --"neo_zhouyu",
 		"bgm_pangtong",
 		--"daqiao",
 		"tianqizhe",
