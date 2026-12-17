@@ -235,7 +235,8 @@ sgs.ai_skill_use["@@xuanfeng"] = function(self, prompt)
 	self:sort(self.enemies, "defense")
 
 	local first_index, second_index
-	for i=1, #self.enemies-1 do
+	-- 遍历全部敌人，避免漏掉排序后的最后一名敌人。
+	for i=1, #self.enemies do
 		if not self.enemies[i]:isNude() then
 			if not first_index then
 				first_index = i
@@ -254,6 +255,8 @@ sgs.ai_skill_use["@@xuanfeng"] = function(self, prompt)
 			return ("@XuanfengCard=.->%s+%s"):format(first, second)
 		end
 	end
+
+	return "."
 end
 
 sgs.ai_card_intention.XuanfengCard = 80
