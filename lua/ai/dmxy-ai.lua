@@ -72,8 +72,11 @@ end
 
 
 jiexian_yijue_skill.getTurnUseCard = function(self, inclusive)
-	if not self.player:hasUsed("#jiexian_yijueCard") then
-		return sgs.Card_Parse("#jiexian_yijueCard:.:")
+	if not self.player:hasUsed("#jiexian_yijueCard") and not self.player:isKongcheng() then
+		local maxcard = self:getMaxCard(self.player)
+		if maxcard then
+			return sgs.Card_Parse("#jiexian_yijueCard:" .. maxcard:getEffectiveId() .. ":")
+		end
 	end
 end
 
@@ -84,9 +87,11 @@ sgs.ai_skill_use_func["#jiexian_yijueCard"] = function(card, use, self)
 	self:sort(self.enemies)
 	target = self.enemies[1]
 	if target and (not target:isKongcheng()) then
-		local card_str = "#jiexian_yijueCard:.:->"..target:objectName()
+		local card_id = card:getEffectiveId()
+		if card_id < 0 then return end
+		local card_str = "#jiexian_yijueCard:"..card_id..":->"..target:objectName()
 		local acard = sgs.Card_Parse(card_str)
-		assert(acard)
+		if not acard then return end
 		use.card = acard
 		if use.to then
 			use.to:append(target)

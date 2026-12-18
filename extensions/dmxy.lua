@@ -4853,45 +4853,51 @@ jiexian_yijueCard = sgs.CreateSkillCard{
 	end,
 
 	on_use=function(self, room, source, targets)
-	
-		local success = source:pindian(targets[1],"jiexian_yijue",sgs.Sanguosha:getCard(self:getEffectiveId()))
+		local target = targets[1]
+		if not target or source:isKongcheng() or target:isKongcheng() then
+			return
+		end
+		local pindian_id = self:getEffectiveId()
+		local pindian_card = pindian_id >= 0 and sgs.Sanguosha:getCard(pindian_id) or nil
+		local success = source:pindian(target,"jiexian_yijue",pindian_card)
 		if success then
 		    room:playSkillEffect("jiexian_yijue",1)
 		    source:addMark("yijueused")
-			room:setPlayerMark(targets[1], "@yijue",1)
-			room:setPlayerCardLock(targets[1], "Card")
+			room:setPlayerMark(target, "@yijue",1)
+			room:setPlayerCardLock(target, "Card")
 			
-			local hp = targets[1]:getHp()
-            local maxhp = targets[1]:getMaxHp()
+			local hp = target:getHp()
+            local maxhp = target:getMaxHp()
 			
-			targets[1]:setTag("hided",sgs.QVariant(targets[1]:getGeneralName()))
-			if targets[1]:isMale() then
-			room:transfigure(targets[1],"sujiang",false,false)
-			room:setPlayerProperty(targets[1],"hp",sgs.QVariant(hp))
+			-- 使用本技能专用标签保存原武将，避免与其他变身类技能互相覆盖。
+			target:setTag("jiexian_yijue_general",sgs.QVariant(target:getGeneralName()))
+			target:setTag("jiexian_yijue_general2",sgs.QVariant(target:getGeneral2Name()))
+			if target:isMale() then
+			room:transfigure(target,"sujiang",false,false)
+			room:setPlayerProperty(target,"hp",sgs.QVariant(hp))
 			else
-			room:transfigure(targets[1],"sujiangf",false,false)
-			room:setPlayerProperty(targets[1],"hp",sgs.QVariant(hp))
+			room:transfigure(target,"sujiangf",false,false)
+			room:setPlayerProperty(target,"hp",sgs.QVariant(hp))
 			end
 			
-			if targets[1]:getGeneral2() then
-			targets[1]:setTag("hided2",sgs.QVariant(targets[1]:getGeneral2Name()))
-			if targets[1]:getGeneral2():isMale() then
-			room:setPlayerProperty(targets[1],"general2",sgs.QVariant("sujiang"))
-			room:setPlayerProperty(targets[1],"maxhp",sgs.QVariant(maxhp))
+			if target:getGeneral2() then
+			if target:getGeneral2():isMale() then
+			room:setPlayerProperty(target,"general2",sgs.QVariant("sujiang"))
+			room:setPlayerProperty(target,"maxhp",sgs.QVariant(maxhp))
 			else
-			room:setPlayerProperty(targets[1],"general2",sgs.QVariant("sujiangf"))
-			room:setPlayerProperty(targets[1],"maxhp",sgs.QVariant(maxhp))
+			room:setPlayerProperty(target,"general2",sgs.QVariant("sujiangf"))
+			room:setPlayerProperty(target,"maxhp",sgs.QVariant(maxhp))
 			end
 			
 			end
 			
 		else
-			if targets[1]:isWounded() then
+			if target:isWounded() then
 				if  source:askForSkillInvoke("jiexian_yijue", sgs.QVariant("recover")) then
 				    room:playSkillEffect("jiexian_yijue",2)
 					local recover = sgs.RecoverStruct()
 					recover.who = source
-					room:recover(targets[1], recover)
+					room:recover(target, recover)
 				end
 			end
 		end
@@ -4930,24 +4936,30 @@ jiexian_yijueclear = sgs.CreateTriggerSkill{
 		local room = player:getRoom()
 	if ((event == sgs.PhaseChange and player:getPhase() == sgs.Player_NotActive) or event == sgs.Death) and player:getMark("yijueused")>0 then
 		
-		for _,p in sgs.qlist(room:getOtherPlayers(player)) do
+		for _,p in sgs.qlist(room:getPlayers()) do
 		        if p:getMark("@yijue")>0 then
 				room:clearPlayerCardLock(p)
 				room:setPlayerMark(p, "@yijue", 0)
 				
 			local hp = p:getHp()	
 			local maxhp = p:getMaxHp()
-            room:transfigure(p,p:getTag("hided"):toString(),false,false)
-            room:setPlayerProperty(p,"hp",sgs.QVariant(hp))			
-			p:setTag("hided",sgs.QVariant())
-			
-			if p:getGeneral2() then
- 			room:setPlayerProperty(p, "general2", sgs.QVariant(p:getTag("hided2"):toString()))
-			room:setPlayerProperty(p,"maxhp",sgs.QVariant(maxhp))
-            p:setTag("hided2",sgs.QVariant())
+			local original_general = p:getTag("jiexian_yijue_general"):toString()
+			local original_general2 = p:getTag("jiexian_yijue_general2"):toString()
+			-- 恢复前先确认保存的原武将仍然有效，避免空武将名或失效武将进入 transfigure。
+			if original_general ~= "" and sgs.Sanguosha:getGeneral(original_general) then
+				room:transfigure(p,original_general,false,false)
+				room:setPlayerProperty(p,"hp",sgs.QVariant(hp))
 			end
+			p:setTag("jiexian_yijue_general",sgs.QVariant())
+			
+			if original_general2 ~= "" and sgs.Sanguosha:getGeneral(original_general2) then
+ 			room:setPlayerProperty(p, "general2", sgs.QVariant(original_general2))
+			room:setPlayerProperty(p,"maxhp",sgs.QVariant(maxhp))
+			end
+			p:setTag("jiexian_yijue_general2",sgs.QVariant())
 			end
 		end
+		room:setPlayerMark(player, "yijueused", 0)
 	end
 	
 		return false
