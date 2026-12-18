@@ -165,6 +165,7 @@ QWidget *ServerDialog::createAdvancedTab(){
 
     contest_mode_checkbox = new QCheckBox(tr("Contest mode"));
     contest_mode_checkbox->setChecked(Config.ContestMode);
+    contest_mode_checkbox->setEnabled(false);
     contest_mode_checkbox->setToolTip(tr("Requires password to login, hide screen name and disable kicking"));
 
     random_seat_checkbox = new QCheckBox(tr("Arrange the seats randomly"));
@@ -236,13 +237,13 @@ QWidget *ServerDialog::createAdvancedTab(){
     port_edit->setText(QString::number(Config.ServerPort));
     port_edit->setValidator(new QIntValidator(1, 9999, port_edit));
 
-    layout->addRow(HLay(contest_mode_checkbox, random_seat_checkbox));
+    layout->addRow(HLay(contest_mode_checkbox, hegemony_checkbox));
     layout->addRow(HLay(forbid_same_ip_checkbox, disable_chat_checkbox));
     layout->addRow(HLay(new QLabel(tr("Upperlimit for general")), maxchoice_spinbox,
                            new QLabel(tr("Swap pile count")), swap_spinbox));
     layout->addRow(HLay(second_general_checkbox, nolordskill_checkbox));
     layout->addRow(HLay(max_hp_label, max_hp_scheme_combobox));
-    layout->addRow(HLay(basara_checkbox, hegemony_checkbox));
+    layout->addRow(HLay(basara_checkbox, random_seat_checkbox));
     layout->addRow(scene_checkbox); //changjing
     layout->addRow(HLay(reincarnation_checkbox, reinca_unchange_checkbox));
     layout->addRow(HLay(new QLabel(tr("Address")), address_edit, new QLabel(tr("Port")), port_edit));
@@ -1029,7 +1030,7 @@ bool ServerDialog::config(){
     Config.ServerName = server_name_edit->text();
     Config.OperationTimeout = timeout_spinbox->value();
     Config.OperationNoLimit = nolimit_checkbox->isChecked();
-    Config.ContestMode = contest_mode_checkbox->isChecked();
+    Config.ContestMode = contest_mode_checkbox->isChecked() && contest_mode_checkbox->isEnabled();
     Config.RandomSeat = random_seat_checkbox->isChecked();
     Config.DisableChat = disable_chat_checkbox->isChecked();
     Config.Enable2ndGeneral = second_general_checkbox->isChecked();
