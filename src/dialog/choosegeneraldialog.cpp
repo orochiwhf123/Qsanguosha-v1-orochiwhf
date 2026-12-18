@@ -292,8 +292,17 @@ FreeChooseDialog::FreeChooseDialog(QWidget *parent, bool pair_choose)
 
     setLayout(layout);
 
-    if(!pair_choose)
-        group->buttons().first()->click();
+    // if(!pair_choose)
+    //     group->buttons().first()->click();
+    if(!pair_choose){
+        foreach(QAbstractButton *button, group->buttons()){
+            if(button->isEnabled()){
+                button->click();
+                break;
+            }
+        }
+        // 依次找到第一个可用按钮；彻底隐藏的武将按钮虽然显示，但保持禁用。
+    }
 }
 
 void FreeChooseDialog::chooseGeneral(){
@@ -333,8 +342,12 @@ QWidget *FreeChooseDialog::createTab(const QList<const General *> &generals){
     for(int i=0; i<generals.length(); i++){
         const General *general = generals.at(i);
         QString general_name = general->objectName();
-        if(general->isTotallyHidden())
+        if(general->getPackage() == "transformV1orochiwhf"
+                || general->getPackage() == "zhangong")
             continue;
+        // 变身包和战功包不属于自由选将候选，继续隐藏而不创建按钮。
+        // if(general->isTotallyHidden())
+        //     continue;
 
         QString text = QString("%1[%2]")
                        .arg(Sanguosha->translate(general_name))
@@ -347,6 +360,10 @@ QWidget *FreeChooseDialog::createTab(const QList<const General *> &generals){
             button = new QRadioButton(text);
         button->setObjectName(general_name);
         button->setToolTip(general->getSkillDescription());
+        button->setEnabled(!general->isTotallyHidden());
+        if(general->isTotallyHidden())
+            button->setStyleSheet("color: red;");
+        // 彻底隐藏的武将保留原位置并正常显示，但按钮为红色禁用状态，玩家不能选择。
         if(general->isLord())
             button->setIcon(lord_icon);
 
