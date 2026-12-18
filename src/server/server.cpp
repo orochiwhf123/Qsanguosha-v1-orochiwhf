@@ -23,6 +23,7 @@
 #include <QAction>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QFontMetrics>
 
 static QLayout *HLay(QWidget *left, QWidget *right, QWidget *other = NULL, QWidget *other2 = NULL){
     QHBoxLayout *layout = new QHBoxLayout;
@@ -500,6 +501,14 @@ BanlistDialog::BanlistDialog(QWidget *parent, bool view)
     apage->setLayout(vlay);
     tab->addTab(apage,Sanguosha->translate("Pairs"));
     lists << list;
+
+    // 按当前字体动态计算标签栏所需宽度，关闭滚动按钮，避免三角箭头遮挡末尾标签。
+    tab->setUsesScrollButtons(false);
+    QFontMetrics tab_metrics(tab->fontMetrics());
+    int tabs_width = 0;
+    for(int i = 0; i < tab->count(); i++)
+        tabs_width += tab_metrics.width(tab->tabText(i)) + 28;
+    setMinimumWidth(qMax(420, tabs_width + 48));
 
     QPushButton *add = new QPushButton(tr("Add ..."));
     QPushButton *remove = new QPushButton(tr("Remove"));
