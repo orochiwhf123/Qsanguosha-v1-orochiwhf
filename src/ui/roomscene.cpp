@@ -814,8 +814,6 @@ void RoomScene::drawNCards(ClientPlayer *player, int n){
 
     group->start(QAbstractAnimation::DeleteWhenStopped);
 
-    photo->update();
-
     log_box->appendLog(
             "#DrawNCards",
             player->getGeneralName(),
@@ -1269,9 +1267,6 @@ void RoomScene::moveNCards(int n, const QString &from, const QString &to){
 
     group->start(QAbstractAnimation::DeleteWhenStopped);
 
-    src->update();
-    dest->update();
-
     QString type = "#MoveNCards";
     QString from_general = src->getPlayer()->getGeneralName();
     QStringList tos;
@@ -1287,7 +1282,18 @@ void RoomScene::moveCard(const CardMoveStructForClient &move){
     Player::Place dest_place = move.to_place;
     int card_id = move.card_id;
 
-    CardItem *card_item = takeCardItem(src, src_place, card_id);
+    // 若该牌正在AG区展示，直接消费展示牌图，避免再从来源区创建第二张牌图。
+    CardItem *card_item = card_container->take(
+        dest_place == Player::Hand ? dest : NULL, card_id);
+    if(card_item){
+        CardItem *source_item = takeCardItem(src, src_place, card_id);
+        if(source_item && source_item != card_item){
+            source_item->hide();
+            source_item->deleteLater();
+        }
+    }else{
+        card_item = takeCardItem(src, src_place, card_id);
+    }
     if(card_item == NULL)
         return;
 

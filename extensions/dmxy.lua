@@ -3907,12 +3907,13 @@ lundao=sgs.CreateTriggerSkill{
 		local target
 		for i=1,998,1 do
 			room:fillAG(newlist,nil)
-			card_id=room:askForAG(player,newlist, true, "lundao")
-			for _,p in sgs.qlist(room:getPlayers()) do
-				p:invoke("clearAG")
+			local card_id=room:askForAG(player,newlist, true, "lundao")
+			if card_id == -1 or not newlist:contains(card_id) then
+				for _,p in sgs.qlist(room:getPlayers()) do
+					p:invoke("clearAG")
+				end
+				break
 			end
-			if card_id == -1 then break end
-			newlist:removeOne(card_id)
 			--if player:hasFlag("lundao") then
 				--target=player
 			--elseif player:getMark(self:objectName())>=3 then
@@ -3920,13 +3921,26 @@ lundao=sgs.CreateTriggerSkill{
 			--else
 				target=room:askForPlayerChosen(player,room:getAllPlayers(),self:objectName())
 			--end
+			if not target then
+				for _,p in sgs.qlist(room:getPlayers()) do
+					p:invoke("clearAG")
+				end
+				break
+			end
 			--if target:objectName()==player:objectName() then
 				--player:addMark(self:objectName())
 			--else
 				--room:setPlayerFlag(player,"lundao")
 			--end
-			target:obtainCard(sgs.Sanguosha:getCard(card_id))
-			if newlist:isEmpty() then break end
+			newlist:removeOne(card_id)
+			-- 直接消费AG展示区中的牌图完成移动，避免先清空再另建一张牌图造成闪烁。
+			room:takeAG(target,card_id)
+			if newlist:isEmpty() then
+				for _,p in sgs.qlist(room:getPlayers()) do
+					p:invoke("clearAG")
+				end
+				break
+			end
 		end
 	end
 		--room:setPlayerFlag(player,"-lundao")

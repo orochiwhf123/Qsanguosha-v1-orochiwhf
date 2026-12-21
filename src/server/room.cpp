@@ -3592,13 +3592,17 @@ void Room::fillAG(const QList<int> &card_ids, ServerPlayer *who){
 
 void Room::takeAG(ServerPlayer *player, int card_id){
     if(player){
+        Player::Place from_place = getCardPlace(card_id);
+        if(from_place == Player::DiscardedPile)
+            discard_pile->removeOne(card_id);
+
         player->addCard(Sanguosha->getCard(card_id), Player::Hand);
         setCardMapping(card_id, player, Player::Hand);
         broadcastInvoke("takeAG", QString("%1:%2").arg(player->objectName()).arg(card_id));
         player->invoke("disableAG", "true");
         CardMoveStruct move;
         move.from = NULL;
-        move.from_place = Player::DrawPile;
+        move.from_place = from_place;
         move.to = player;
         move.to_place = Player::Hand;
         move.card_id = card_id;
