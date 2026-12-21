@@ -234,11 +234,12 @@ sgs.ai_skill_cardask["slash-jink"] = function(self, data, pattern, target)
     return myz_original_slash_jink(self, data, pattern, target)
 end
 
--- 刘谌：战绝只在手牌价值低或能直接获胜时发动。
+-- 刘谌：先用其他可用牌，剩余手牌作为最后的战绝【决斗】打出。
 local zhanjue_skill = {}
 zhanjue_skill.name = "zhanjuevs"
 table.insert(sgs.ai_skills, zhanjue_skill)
 zhanjue_skill.getTurnUseCard = function(self)
+    if self.myz_suppress_zhanjue then return nil end
     if self.player:getMark("zhanjuewin") >= 2 or self.player:isKongcheng() then return nil end
     local subcards = {}
     for _, card in sgs.qlist(self.player:getHandcards()) do
@@ -248,6 +249,19 @@ zhanjue_skill.getTurnUseCard = function(self)
     return sgs.Card_Parse(
         "duel:zhanjuevs[no_suit:0]=" .. table.concat(subcards, "+")
     )
+end
+
+-- 先按原逻辑规划不含战绝的出牌；只要还有可正常使用的牌，就本轮不发动战绝。
+-- 其他牌处理完后重新规划，才允许把当时剩余的全部手牌作为战绝【决斗】。
+local myz_original_get_turn_use = SmartAI.getTurnUse
+function SmartAI:getTurnUse()
+    if self.player:hasSkill("zhanjuevs") then
+        self.myz_suppress_zhanjue = true
+        local normal_turn_use = myz_original_get_turn_use(self)
+        self.myz_suppress_zhanjue = nil
+        if #normal_turn_use > 0 then return normal_turn_use end
+    end
+    return myz_original_get_turn_use(self)
 end
 
 -- 武将策略索引：
@@ -260,4 +274,4 @@ end
 -- 牛辅：五箭按击杀、装备和群体收益逐项设置资源门槛。
 -- 麹义：保持最高手牌以触发骄恣，优先近距离目标。
 -- 狄青：保留梅花伤害牌，定略换掉低效用牌。
--- 刘谌：手牌价值低或胜率明确时发动战绝，两次胜利后停止。
+-- 刘谌：优先使用其他可用手牌，最后再将剩余手牌当决斗发动战绝。
