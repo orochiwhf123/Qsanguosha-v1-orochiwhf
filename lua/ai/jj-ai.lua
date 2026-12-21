@@ -55,14 +55,24 @@ end
 -- 帕拉丁：红色伤害牌价值略高，无独立发动回调。
 sgs.ai_use_value.FireSlash = math.max(sgs.ai_use_value.FireSlash or 0, 6.1)
 
--- 新郭嘉：奇佐只在保护友方且自身可承受风险时发动。
+-- 新郭嘉：自己成为目标时无条件发动；保护其他友方时须高于1血且持有闪或桃。
 sgs.ai_skill_invoke.qizuo = function(self, data)
     if not data then return false end
     local effect = data:toCardEffect()
-    return effect and effect.to and effect.from
-        and self:isFriend(effect.to)
-        and self:isEnemy(effect.from)
-        and self.player:getHp() > 1
+    if not effect or not effect.to then return false end
+    -- 自己本来就是目标时，奇佐只增加判定和摸牌收益，不存在替他人承伤的风险。
+    if effect.to:objectName() == self.player:objectName() then return true end
+    if not effect.from or not self:isFriend(effect.to)
+        or not self:isEnemy(effect.from) then
+        return false
+    end
+    -- 为其他友方改目标前，先排除自身1血时无法承受伤害的情况。
+    if self.player:getHp() <= 1 then return false end
+    -- 自身高于1血时，仅在手中确有【闪】或【桃】可以应对后续伤害时发动。
+    for _, card in sgs.qlist(self.player:getHandcards()) do
+        if card:inherits("Jink") or card:inherits("Peach") then return true end
+    end
+    return false
 end
 
 -- 司马昭：谋略拿判定牌后，若下名摸牌者是敌方则压一张最差牌，

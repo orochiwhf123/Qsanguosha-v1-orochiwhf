@@ -99,6 +99,81 @@ end
 sgs.ai_skill_pindian.qimou = function(minusecard, self, requestor, maxcard)
     if self:isEnemy(requestor) then return maxcard or minusecard end
 end
+-- “奇谋”的低价值牌：保留值与使用值均偏低；无懈可击在本技能内按低价值处理。
+local function weimou_qimou_is_low_value(self, card)
+    if card:inherits("Nullification") then return true end
+    if card:inherits("Peach") or card:inherits("ExNihilo") then return false end
+    return self:getKeepValue(card, {}) < 3 and self:getUseValue(card) < 5
+end
+local function weimou_qimou_card_priority(self, card)
+    if card:inherits("Nullification") then return -100 end
+    return self:getKeepValue(card, {}) * 10 + self:getUseValue(card)
+end
+-- 奇谋成功后只有对方装备关键装备时才拿牌；数值越大优先级越高。
+-- 拿牌优先级：贯石斧 > +1马 > 八卦阵 > 仁王盾。
+local function weimou_qimou_key_equipment_rank(card)
+    if card:inherits("GudingBlade") then return 4 end
+    if card:inherits("DefensiveHorse") then return 3 end
+    if card:inherits("EightDiagram") then return 2 end
+    if card:inherits("RenwangShield") then return 1 end
+    return 0
+end
+local function weimou_qimou_best_key_equipment(player)
+    local best_card, best_rank = nil, 0
+    for _, card in sgs.qlist(player:getEquips()) do
+        local rank = weimou_qimou_key_equipment_rank(card)
+        if rank > best_rank then
+            best_card = card
+            best_rank = rank
+        end
+    end
+    return best_card
+end
+local function weimou_qimou_pindian_cards(self)
+    -- 只有点数不小于10的低价值手牌才允许用于发动“奇谋”拼点。
+    local cards = sgs.QList2Table(self.player:getHandcards())
+    local candidates = {}
+    for _, card in ipairs(cards) do
+        if card:getNumber() >= 10 and weimou_qimou_is_low_value(self, card) then
+            table.insert(candidates, card)
+        end
+    end
+    table.sort(candidates, function(a, b)
+        if a:getNumber() ~= b:getNumber() then return a:getNumber() > b:getNumber() end
+        return weimou_qimou_card_priority(self, a) < weimou_qimou_card_priority(self, b)
+    end)
+    return candidates
+end
+local function weimou_qimou_has_low_value(self)
+    for _, card in sgs.qlist(self.player:getCards("hej")) do
+        if weimou_qimou_is_low_value(self, card) then return true end
+    end
+    return false
+end
+sgs.ai_skill_cardchosen.qimou = function(self, who, flags)
+    local cards = sgs.QList2Table(who:getCards(flags))
+    if #cards == 0 then return nil end
+    if who:objectName() == self.player:objectName() then
+        local low_value_cards = {}
+        for _, card in ipairs(cards) do
+            if weimou_qimou_is_low_value(self, card) then
+                table.insert(low_value_cards, card)
+            end
+        end
+        local pool = #low_value_cards > 0 and low_value_cards or cards
+        table.sort(pool, function(a, b)
+            local va = weimou_qimou_card_priority(self, a)
+            local vb = weimou_qimou_card_priority(self, b)
+            if va ~= vb then return va < vb end
+            return a:getNumber() < b:getNumber()
+        end)
+        return pool[1]
+    end
+    local key_equipment = weimou_qimou_best_key_equipment(who)
+    if key_equipment then return key_equipment end
+    self:sortByKeepValue(cards, false, {})
+    return cards[1]
+end
 local function weimou_has_choice(choices, target)
     for _, choice in ipairs(choices:split("+")) do
         if choice == target then return true end
@@ -106,10 +181,17 @@ local function weimou_has_choice(choices, target)
     return false
 end
 sgs.ai_skill_choice.qimou = function(self, choices)
+    local qimou_target = self.qimou_target
+    self.qimou_target = nil
     -- 精确匹配选项，避免 beibaoju 中包含 baoju 导致失败分支误判。
     if weimou_has_choice(choices, "baoju") then
-        return self.player:getHp() <= 1 and "napai" or "baoju"
+        -- 成功时默认直接造成伤害，仅在目标仍装备四类关键装备之一时改为拿牌。
+        if qimou_target and weimou_qimou_best_key_equipment(qimou_target) then
+            return "napai"
+        end
+        return "baoju"
     elseif weimou_has_choice(choices, "beibaoju") then
+        if weimou_qimou_has_low_value(self) then return "geipai" end
         return self.player:getHp() <= 1 and "geipai" or "beibaoju"
     end
     return choices:split("+")[1]
@@ -195,6 +277,7 @@ local qimou_skill = {name = "qimou"}
 table.insert(sgs.ai_skills, qimou_skill)
 qimou_skill.getTurnUseCard = function(self)
     if self.player:hasUsed("#qimoucard") or self.player:isKongcheng() then return nil end
+    if #weimou_qimou_pindian_cards(self) == 0 then return nil end
     for _, enemy in ipairs(self.enemies) do
         if not enemy:isKongcheng() then
             return sgs.Card_Parse("#qimoucard:.:")
@@ -202,11 +285,12 @@ qimou_skill.getTurnUseCard = function(self)
     end
 end
 sgs.ai_skill_use_func["#qimoucard"] = function(card, use, self)
-    local cards = sgs.QList2Table(self.player:getHandcards())
+    local cards = weimou_qimou_pindian_cards(self)
     if #cards == 0 then return end
-    self:sortByUseValue(cards, true)
     local target = weimou_enemy(self, self.room:getOtherPlayers(self.player), "handcard2")
     if not target or target:isKongcheng() then return end
+    -- 记录本次拼点目标，供奇谋成功或失败后的选择回调判断实际对象。
+    self.qimou_target = target
     use.card = sgs.Card_Parse("#qimoucard:" .. cards[1]:getEffectiveId() .. ":")
     use.card:setSkillName("qimou")
     if use.to then use.to:append(target) end

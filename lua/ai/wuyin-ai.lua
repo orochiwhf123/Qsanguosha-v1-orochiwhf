@@ -711,32 +711,94 @@ sgs.ai_skill_use_func["#shuanglong"] = function(card, use, self)
     local cards = sgs.QList2Table(self.player:getHandcards())
     if #cards == 0 then return end
     self:sortByUseValue(cards, true)
-    self.shuanglong_stage = "source"
     use.card = sgs.Card_Parse("#shuanglong:" .. cards[1]:getEffectiveId() .. ":")
     use.card:setSkillName("shuanglong")
     if use.to then use.to:append(target) end
 end
-sgs.ai_skill_invoke.shuanglong = function(self)
-    return true
-end
 sgs.ai_skill_pindian.shuanglong = function(minusecard, self, requestor, maxcard)
     if requestor and self:isEnemy(requestor) then return maxcard or minusecard end
+end
+local function shuanglong_can_receive(player, card)
+    return (card:inherits("Weapon") and player:getWeapon() == nil)
+        or (card:inherits("Armor") and player:getArmor() == nil)
+        or (card:inherits("DefensiveHorse") and player:getDefensiveHorse() == nil)
+        or (card:inherits("OffensiveHorse") and player:getOffensiveHorse() == nil)
+end
+local function shuanglong_card_has_receiver(self, card, friend_only)
+    for _, player in sgs.qlist(self.room:getAlivePlayers()) do
+        if shuanglong_can_receive(player, card)
+            and (not friend_only or self:isFriend(player)) then
+            return true
+        end
+    end
+    return false
+end
+local function shuanglong_movable_sources(self, list, friend_only)
+    local sources = {}
+    for _, player in ipairs(list) do
+        for _, card in sgs.qlist(player:getEquips()) do
+            if shuanglong_card_has_receiver(self, card, friend_only) then
+                table.insert(sources, player)
+                break
+            end
+        end
+    end
+    return sources
+end
+-- 拼点失败后始终进入装备移动分支；没有装备或合法空槽时由技能本体安全结束。
+sgs.ai_skill_invoke.shuanglong = true
+sgs.ai_skill_cardchosen.shuanglong = function(self, who, flags)
+    local cards = sgs.QList2Table(who:getEquips())
+    local fallback
+    for _, card in ipairs(cards) do
+        local legal, friendly = false, false
+        for _, player in sgs.qlist(self.room:getAlivePlayers()) do
+            if shuanglong_can_receive(player, card) then
+                legal = true
+                if self:isFriend(player) then
+                    friendly = true
+                    break
+                end
+            end
+        end
+        if friendly then return card end
+        if legal and not fallback then fallback = card end
+    end
+    return fallback
 end
 sgs.ai_skill_playerchosen.shuanglong = function(self, targets)
     local list = sgs.QList2Table(targets)
     if #list == 0 then return nil end
 
-    if self.shuanglong_stage == "source" then
-        self.shuanglong_stage = "dest"
+    -- 技能本体在第二次选人前设置 shuanglongtarget，据此区分选来源和选去向。
+    local source = self.room:getTag("shuanglongtarget"):toPlayer()
+    if not source then
+        local friendly_sources = shuanglong_movable_sources(self, list, true)
+        local hostile_sources = {}
+        for _, player in ipairs(friendly_sources) do
+            if player:objectName() ~= self.player:objectName()
+                and not self:isFriend(player) then
+                table.insert(hostile_sources, player)
+            end
+        end
+        if #hostile_sources > 0 then
+            return wuyin_enemy(self, hostile_sources, "defense")
+        end
+        local movable_sources = shuanglong_movable_sources(self, list, false)
+        if #movable_sources > 0 then
+            return wuyin_enemy(self, movable_sources, "defense")
+        end
         return wuyin_enemy(self, list, "defense")
     end
 
-    self.shuanglong_stage = nil
     self:sort(list, "handcard")
     for _, player in ipairs(list) do
-        if self:isFriend(player) then return player end
+        if self:isFriend(player) and player:objectName() ~= self.player:objectName() then return player end
     end
-    return self.player
+    for _, player in ipairs(list) do
+        if self.player:objectName() == player:objectName() then return player end
+    end
+    return wuyin_enemy(self, list, "defense")
 end
 
 -- 五影陆逊：火营只在空手、攻击范围内有敌方目标时发动。

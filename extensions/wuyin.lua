@@ -854,6 +854,59 @@ Y_huanshicard = sgs.CreateSkillCard
 
 --------------------------------------------------------------------------------------------
 
+local function shuanglong_can_receive(player, card)
+    return (card:inherits("Weapon") and player:getWeapon() == nil)
+        or (card:inherits("Armor") and player:getArmor() == nil)
+        or (card:inherits("DefensiveHorse") and player:getDefensiveHorse() == nil)
+        or (card:inherits("OffensiveHorse") and player:getOffensiveHorse() == nil)
+end
+
+-- AI拼点失败后直接计算一组一定可执行的装备移动，避免多次选人回调失步。
+local function shuanglong_ai_find_move(source_player, room)
+    local ai = sgs.ais and sgs.ais[source_player:objectName()] or nil
+    local best_score
+    local best_card, best_to
+    for _, owner in sgs.qlist(room:getAlivePlayers()) do
+        if owner:objectName() ~= source_player:objectName() then
+            local owner_score = 1
+            if ai then
+                if ai:isEnemy(owner) then
+                    owner_score = 3
+                elseif ai:isFriend(owner) then
+                    owner_score = 0
+                else
+                    owner_score = 2
+                end
+            end
+            if owner_score > 0 then
+                for _, card in sgs.qlist(owner:getEquips()) do
+                    for _, receiver in sgs.qlist(room:getAlivePlayers()) do
+                        if shuanglong_can_receive(receiver, card) then
+                            local receiver_score = 2
+                            if ai then
+                                if receiver:objectName() == source_player:objectName() then
+                                    receiver_score = 3
+                                elseif ai:isFriend(receiver) then
+                                    receiver_score = 4
+                                elseif ai:isEnemy(receiver) then
+                                    receiver_score = 1
+                                end
+                            end
+                            local score = owner_score * 10 + receiver_score
+                            if not best_score or score > best_score then
+                                best_score = score
+                                best_card = card
+                                best_to = receiver
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return best_card, best_to
+end
+
 shuanglongcard=sgs.CreateSkillCard{
         name = "shuanglong",
         will_throw = false,
@@ -875,18 +928,33 @@ shuanglongcard=sgs.CreateSkillCard{
 			
 				    room:setPlayerFlag(effect.from, "shuanglong_failed")
 					--effect.from:skip(sgs.Player_Discard)
-					if room:askForSkillInvoke(effect.from,"shuanglong") then
 					local froms = sgs.SPlayerList()
 					for _,r in sgs.qlist(room:getAlivePlayers()) do
 					if r:getEquips():length() > 0 then
 					    froms:append(r)
 						end
 					end
+					if froms:isEmpty() then return end
+					-- AI由服务端直接选出可执行的来源、装备和接收者，人类仍走原有交互。
+					if effect.from:getAI() then
+						local ai_card, ai_to = shuanglong_ai_find_move(effect.from, room)
+						if not ai_card or not ai_to then return end
+						if room:askForSkillInvoke(effect.from,"shuanglong") then
+							room:moveCardTo(ai_card, ai_to, sgs.Player_Equip, true)
+						end
+						return
+					end
+					if room:askForSkillInvoke(effect.from,"shuanglong") then
+					-- 清理可能残留的标记，确保第一次选人始终处于选择装备来源阶段。
+					room:removeTag("shuanglongtarget")
 					local from = room:askForPlayerChosen(effect.from, froms, "shuanglong")
-					if from:hasEquip() then
+					if from and from:hasEquip() then
 					local card_id = room:askForCardChosen(effect.from, from, "e", self:objectName())
+					if card_id < 0 then return end
 					local card = sgs.Sanguosha:getCard(card_id)
+					if not card then return end
 					local place = room:getCardPlace(card_id)
+					if place ~= sgs.Player_Equip then return end
 					local tos = sgs.SPlayerList()
 					local list = room:getAlivePlayers()
 					for _,p in sgs.qlist(list) do
@@ -894,12 +962,20 @@ shuanglongcard=sgs.CreateSkillCard{
 						tos:append(p)
 						end
 					end
+					if tos:isEmpty() then return end
 					local tag = sgs.QVariant()
 					tag:setValue(from)
 					room:setTag("shuanglongtarget", tag)
 					local to = room:askForPlayerChosen(effect.from, tos, "shuanglong")
-					if to then
+					if to and tos:contains(to) then
+						local can_receive =
+							(card:inherits("Weapon") and to:getWeapon() == nil) or
+							(card:inherits("Armor") and to:getArmor() == nil) or
+							(card:inherits("DefensiveHorse") and to:getDefensiveHorse() == nil) or
+							(card:inherits("OffensiveHorse") and to:getOffensiveHorse() == nil)
+						if can_receive then
 						room:moveCardTo(card, to, place, true)
+						end
 					end
 					room:removeTag("shuanglongtarget")
 					end

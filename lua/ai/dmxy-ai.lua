@@ -944,6 +944,113 @@ dnfjingtong_skill.getTurnUseCard = function(self)
     end
 end
 
+-- 剑魂·疾影手：手中有实体【杀】时，按剑冢武器攻击距离从高到低主动取出一把。
+local function jianhun_hand_slash(player)
+    for _, card in sgs.qlist(player:getHandcards()) do
+        if card:inherits("Slash") then return card end
+    end
+    return nil
+end
+
+local function jianhun_best_pile_weapons(player)
+    local best_weapons = {}
+    local best_range = -1
+    for _, card_id in sgs.qlist(player:getPile("jianpile2")) do
+        local card = sgs.Sanguosha:getCard(card_id)
+        if card and card:inherits("Weapon") then
+            local range = card:getRange()
+            if range > best_range then
+                best_range = range
+                best_weapons = {card}
+            elseif range == best_range then
+                table.insert(best_weapons, card)
+            end
+        end
+    end
+    return best_weapons
+end
+
+local function jianhun_can_reach_enemy(self, weapon, slash)
+    local weapon_range = weapon:getRange()
+    for _, enemy in ipairs(self.enemies) do
+        if enemy:isAlive() and enemy:objectName() ~= self.player:objectName() then
+            -- distanceTo 已计入己方-1马、敌方+1马和距离类技能；
+            -- 这里等价于 canSlash 的距离及目标合法性检查，但使用候选武器代替当前武器。
+            if self.player:distanceTo(enemy) <= weapon_range
+                and not (enemy:hasSkill("kongcheng") and enemy:isKongcheng())
+                and not self.room:isProhibited(self.player, enemy, slash) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function jianhun_should_take_weapon(self)
+    -- 限制只在 AI 层执行：每名剑魂每个出牌阶段至多主动使用一次疾影手。
+    if self.player:hasUsed("#jianji_card") then return false end
+    local slash = jianhun_hand_slash(self.player)
+    if not slash then return false end
+    local weapons = jianhun_best_pile_weapons(self.player)
+    if #weapons == 0 then return false end
+    -- 最高范围候选仍无法覆盖任何敌人时不取武器。
+    return jianhun_can_reach_enemy(self, weapons[1], slash)
+end
+
+local jianhun_jianji_skill = {name = "jianji"}
+table.insert(sgs.ai_skills, jianhun_jianji_skill)
+jianhun_jianji_skill.getTurnUseCard = function(self)
+    if not jianhun_should_take_weapon(self) then return nil end
+    return sgs.Card_Parse("#jianji_card:.:")
+end
+sgs.ai_skill_use_func["#jianji_card"] = function(card, use, self)
+    use.card = card
+end
+sgs.ai_skill_askforag.jianji_card = function(self, card_ids)
+    local best_weapons = {}
+    local best_range = -1
+    for _, card_id in ipairs(card_ids) do
+        local card = sgs.Sanguosha:getCard(card_id)
+        if card and card:inherits("Weapon") then
+            local range = card:getRange()
+            if range > best_range then
+                best_range = range
+                best_weapons = {card}
+            elseif range == best_range then
+                table.insert(best_weapons, card)
+            end
+        end
+    end
+    if #best_weapons == 0 then return -1 end
+    local chosen = best_weapons[math.random(1, #best_weapons)]
+    self.jianhun_pending_weapon_id = chosen:getEffectiveId()
+    return self.jianhun_pending_weapon_id
+end
+
+-- 疾影手技能卡本身没有优先级项，提高它以确保先取武器、再使用【杀】。
+local old_get_use_priority = SmartAI.getUsePriority
+function SmartAI:getUsePriority(card)
+    if card and card:objectName() == "jianji_card"
+        and self.player:hasSkill("jianji")
+        and jianhun_should_take_weapon(self) then
+        return 9.5
+    end
+    return old_get_use_priority(self, card)
+end
+
+-- 通用装备策略可能因手牌数或装备评分不装备新取出的武器；只对本次取出的牌强制装备。
+local old_use_equip_card_for_jianhun = SmartAI.useEquipCard
+function SmartAI:useEquipCard(card, use)
+    local pending_id = self.jianhun_pending_weapon_id
+    if pending_id and self.player:hasSkill("jianji")
+        and card:getEffectiveId() == pending_id then
+        use.card = card
+        if not use.isDummy then self.jianhun_pending_weapon_id = nil end
+        return
+    end
+    return old_use_equip_card_for_jianhun(self, card, use)
+end
+
 -- 无名：天剑为全局被动反制，无独立发动或目标选择，通用 AI 足够。
 
 -- 武将策略索引：
