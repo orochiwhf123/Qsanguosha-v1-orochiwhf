@@ -128,6 +128,7 @@ function SmartAI:initialize(player)
 	self.retain = 2
 	self.keepValue = {}
 	self.kept = {}
+	self.round_acted_players = {}
 	if not sgs.initialized then
 		sgs.initialized = true
 		sgs.ais = {}
@@ -476,6 +477,15 @@ function SmartAI:getDynamicUsePriority(card)
 		end
 	end
 
+	if card:inherits("Peach") then
+		if self:hasUnactedPeachThreat() then
+			-- 张辽、张郃、鲁肃本轮尚未行动时，桃优先用于防止被偷走。
+			value = math.max(value, 50)
+		else
+			-- 普通情况下其他可用牌先用；桃只作为收尾或弃牌修正。
+			value = -100
+		end
+	end
 	return value
 end
 
@@ -1543,6 +1553,14 @@ function SmartAI:filterEvent(event, player, data)
 	if not sgs.recorder then
 		sgs.recorder = self
 	end
+	if event == sgs.TurnStart then
+		-- 主公的回合是正常身份局一轮的起点；额外回合也按实际 TurnStart 记录。
+		self.round_acted_players = self.round_acted_players or {}
+		if player:isLord() then
+			self.round_acted_players = {}
+		end
+		self.round_acted_players[player:objectName()] = true
+	end
 	sgs.lastevent = event
 	sgs.lasteventdata = eventdata
 	if event == sgs.ChoiceMade and self == sgs.recorder then
@@ -1755,6 +1773,11 @@ function SmartAI:askForDiscard(reason, discard_num, optional, include_equip)
 		else return 0 end
 	end
 	local compare_func = function(a, b)
+		-- 低血量友方人类需要救桃时，先弃非桃牌；桃只作为最后手段。
+		if self:hasLowHpHumanFriend()
+			and a:inherits("Peach") ~= b:inherits("Peach") then
+			return not a:inherits("Peach")
+		end
 		if aux_func(a) ~= aux_func(b) then return aux_func(a) < aux_func(b) end
 		return self:getKeepValue(a) < self:getKeepValue(b)
 	end
@@ -2702,6 +2725,18 @@ function SmartAI:getTurnUse()
 
 	self:fillSkillCards(cards)
 
+	-- 桃统一延后到最后评估：普通模式尽量后吃，防偷桃模式由动态优先级提前。
+	local deferred_peaches = {}
+	local other_cards = {}
+	for _,card in ipairs(cards) do
+		if card:inherits("Peach") then
+			table.insert(deferred_peaches,card)
+		else
+			table.insert(other_cards,card)
+		end
+	end
+	cards = other_cards
+
 	self:sortByUseValue(cards)
 
 	if self:isEquip("Crossbow") then
@@ -2717,11 +2752,11 @@ function SmartAI:getTurnUse()
 		if self.player:hasSkill("benghuai") and hp>4 then hp = 4 end
 		if not self:hasSkills(sgs.need_kongcheng) then
 			if (i >= (self.player:getHandcardNum()-hp+self.retain)) and (self:getUseValue(card) < self.retain_thresh) then
-				return turnUse
+				break
 			end
 
 			if (i >= (self.player:getHandcardNum()-hp)) and (self:getUseValue(card) < 8.5) and self.harsh_retain then
-				return turnUse
+				break
 			end
 		end
 
@@ -2742,7 +2777,6 @@ function SmartAI:getTurnUse()
 				if card:inherits("OffensiveHorse") then self.predictNewHorse = true end
 				if card:objectName() == "crossbow" then slashAvail = 100 end
 				if card:inherits("Snatch") then i = i-1 end
-				if card:inherits("Peach") then i = i+2 end
 				if card:inherits("Collateral") then i = i-1 end
 				if card:inherits("AmazingGrace") then i = i-1 end
 				if card:inherits("ExNihilo") then i = i-2 end
@@ -2750,6 +2784,12 @@ function SmartAI:getTurnUse()
 			end
 			i = i+1
 		end
+	end
+
+	for _,card in ipairs(deferred_peaches) do
+		local dummy_use = {isDummy = true}
+		self:useBasicCard(card,dummy_use)
+		if dummy_use.card then table.insert(turnUse,card) end
 	end
 
 	return turnUse
@@ -2772,6 +2812,59 @@ function SmartAI:activate(use)
 		end
 	end
 	self.toUse = nil
+end
+
+function SmartAI:hasUnactedPeachThreat()
+	self.round_acted_players = self.round_acted_players or {}
+	local dangerous = {
+		zhangliao = true,
+		zhanghe = true,
+		lusu = true
+	}
+	for _, enemy in ipairs(self.enemies) do
+		if enemy:isAlive() and not self.round_acted_players[enemy:objectName()] then
+			local names = {enemy:getGeneralName(), enemy:getGeneral2Name()}
+			for _, name in ipairs(names) do
+				if dangerous[name] then return true end
+			end
+		end
+	end
+	return false
+end
+
+function SmartAI:hasLowHpHumanFriend()
+	for _, friend in ipairs(self.friends_noself) do
+		local state = friend:getState()
+		if friend:isAlive() and friend:getHp() <= 2
+			and (state == "online" or state == "trust") then
+			return true
+		end
+	end
+	return false
+end
+
+function SmartAI:shouldUsePeachForDiscard()
+	if not self.player:isWounded() then return false end
+	if self:hasUnactedPeachThreat() then return true end
+
+	local discard = math.max(self.player:getHandcardNum() - self.player:getMaxCards(), 0)
+	if discard <= 0 then return false end
+
+	if self:hasLowHpHumanFriend() then
+		local peaches = 0
+		local discardable_nonpeach = 0
+		for _, card in ipairs(self.player:getHandcards()) do
+			if card:inherits("Peach") then
+				peaches = peaches + 1
+			elseif not self.player:isJilei(card) then
+				discardable_nonpeach = discardable_nonpeach + 1
+			end
+		end
+		-- 能靠弃置非桃牌解决溢出时，不为了自补而消耗救桃。
+		if discard <= discardable_nonpeach then return false end
+		return peaches > 0
+	end
+	return true
 end
 
 function SmartAI:getOverflow(player)
