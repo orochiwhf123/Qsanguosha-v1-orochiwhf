@@ -84,15 +84,255 @@ sgs.ai_skill_cardask["qiangwutip"] = function(self)
     return self:getCardId("Slash") or "."
 end
 
--- 张绣：雄乱锁敌方核心；从谏优先支援友方。
-sgs.ai_skill_invoke.xiongluan = function(self)
-    for _, enemy in ipairs(self.enemies) do
-        if not enemy:isKongcheng() then return self.player:getHp() > 1 end
+-- 张绣：雄乱只在伤害牌足以击杀且能处理干扰防具时发动。
+-- 火攻不计入伤害牌；若有青釭剑或拆/顺，先按防具会被正确处理计算。
+local function myz_zx_handcards(self)
+    return sgs.QList2Table(self.player:getHandcards())
+end
+
+local function myz_zx_is_burst_card(card)
+    return card:inherits("Slash")
+        or card:inherits("Duel")
+        or card:inherits("SavageAssault")
+        or card:inherits("ArcheryAttack")
+end
+
+local function myz_zx_is_armor_remover(card)
+    return card:inherits("Snatch") or card:inherits("Dismantlement")
+end
+
+local function myz_zx_active_target(self)
+    if self.player:getMark("xiongluanused") <= 0 then return nil end
+    for _, player in ipairs(sgs.QList2Table(self.room:getOtherPlayers(self.player))) do
+        if player:isAlive() and player:getMark("@xiongluan") > 0 then
+            return player
+        end
+    end
+    return nil
+end
+
+local function myz_zx_held_qinggang(self)
+    for _, card in ipairs(myz_zx_handcards(self)) do
+        if card:inherits("QinggangSword") and not self.player:isJilei(card)
+            and not self.player:isLocked(card) then
+            return card
+        end
+    end
+    return nil
+end
+
+local function myz_zx_find_armor_remover(self)
+    for _, card in ipairs(myz_zx_handcards(self)) do
+        if myz_zx_is_armor_remover(card) and not self.player:isJilei(card)
+            and not self.player:isLocked(card) then
+            return card
+        end
+    end
+    return nil
+end
+
+local function myz_zx_slash_nature(self, card)
+    if self.player:hasSkill("zonghuo") then return sgs.DamageStruct_Fire end
+    if card:inherits("FireSlash") then return sgs.DamageStruct_Fire end
+    if card:inherits("ThunderSlash") then return sgs.DamageStruct_Thunder end
+    return sgs.DamageStruct_Normal
+end
+
+local function myz_zx_armor_blocks_slash(self, card, target)
+    local armor = target:getArmor()
+    if armor then
+        if armor:inherits("RenwangShield") and card:isBlack() then
+            return true
+        elseif armor:inherits("Vine")
+            and myz_zx_slash_nature(self, card) == sgs.DamageStruct_Normal then
+            return true
+        elseif armor:inherits("EightDiagram") then
+            return true
+        end
+    elseif target:hasSkill("bazhen") then
+        -- 八阵在没有实体防具时仍视为装备八卦阵，且不能被拆/顺移除。
+        return true
     end
     return false
 end
+
+local function myz_zx_armor_blocks_aoe(target, card)
+    local armor = target:getArmor()
+    if not armor then return false end
+    -- 青釭剑只对杀生效；南蛮、万箭仍会被藤甲或护心镜挡下。
+    return (armor:inherits("Vine") and card:inherits("AOE"))
+        or (armor:inherits("Hxj") and card:inherits("AOE"))
+end
+
+local function myz_zx_armor_blocks_card(self, card, target, qinggang_ready)
+    if card:inherits("Slash") then
+        if qinggang_ready then return false end
+        return myz_zx_armor_blocks_slash(self, card, target)
+    elseif card:inherits("AOE") then
+        return myz_zx_armor_blocks_aoe(target, card)
+    end
+    return false
+end
+
+local function myz_zx_armor_blocks_any_burst(self, target, qinggang_ready)
+    for _, card in ipairs(myz_zx_handcards(self)) do
+        if not self.player:isJilei(card) and not self.player:isLocked(card)
+            and myz_zx_is_burst_card(card)
+            and myz_zx_armor_blocks_card(self, card, target, qinggang_ready) then
+            return true
+        end
+    end
+    return false
+end
+
+local function myz_zx_armor_blocks_any_slash(self, target)
+    for _, card in ipairs(myz_zx_handcards(self)) do
+        if not self.player:isJilei(card) and not self.player:isLocked(card)
+            and card:inherits("Slash")
+            and myz_zx_armor_blocks_slash(self, card, target) then
+            return true
+        end
+    end
+    return false
+end
+
+local function myz_zx_removal_plan(self, target)
+    local qinggang_ready = self.player:hasWeapon("qinggang_sword")
+        or myz_zx_held_qinggang(self) ~= nil
+    local blocked = myz_zx_armor_blocks_any_burst(self, target, qinggang_ready)
+    if not blocked then return false, true end
+
+    -- 实体防具可由拆/顺处理；没有实体防具的“八阵”只能靠青釭剑处理。
+    if target:getArmor() == nil or myz_zx_find_armor_remover(self) == nil then
+        return false, false
+    end
+    return true, true
+end
+
+local function myz_zx_slash_base_effective(self, card, target, armor_present)
+    if self.room:isProhibited(self.player, target, card) then return false end
+    if target:hasSkill("zuixiang") and target:isLocked(card) then return false end
+    if target:hasSkill("zhichi") and target:hasFlag("Zhichi") then return false end
+    if not armor_present and target:hasSkill("yizhong") and not card:isRed() then
+        return false
+    end
+    if not armor_present and target:hasSkill("luatengbing")
+        and myz_zx_slash_nature(self, card) == sgs.DamageStruct_Normal then
+        return false
+    end
+    return self:damageIsEffective(target, myz_zx_slash_nature(self, card))
+end
+
+local function myz_zx_aoe_base_effective(self, card, target, armor_present)
+    if self.room:isProhibited(self.player, target, card) then return false end
+    if target:isLocked(card) then return false end
+    if self:hasSkills("wuyan|noswuyan") then return false end
+    if card:inherits("SavageAssault")
+        and (target:hasSkill("huoshou") or target:hasSkill("juxiang")) then
+        return false
+    end
+    if target:hasSkill("zhichi") and target:hasFlag("Zhichi") then return false end
+    if target:hasSkill("danlao") and self.room:getAlivePlayers():length() > 2 then
+        return false
+    end
+    if target:getMark("@fog") > 0 then return false end
+    if armor_present and myz_zx_armor_blocks_aoe(target, card) then return false end
+    return true
+end
+
+local function myz_zx_burst_effective(self, card, target, armor_removed, qinggang_ready)
+    if self.player:isJilei(card) or self.player:isLocked(card) then return false end
+    local armor_present = target:getArmor() ~= nil and not armor_removed
+    if card:inherits("Slash") then
+        if not myz_zx_slash_base_effective(self, card, target, armor_present) then
+            return false
+        end
+        if armor_removed or qinggang_ready then return true end
+        return not myz_zx_armor_blocks_slash(self, card, target)
+    elseif card:inherits("Duel") then
+        -- 雄乱目标不能打出手牌，因此其手牌中的杀不能响应决斗。
+        return self:hasTrickEffective(card, target)
+    elseif card:inherits("AOE") then
+        return myz_zx_aoe_base_effective(self, card, target, armor_present)
+    end
+    return false
+end
+
+local function myz_zx_can_burst(self, target)
+    if target == nil or target:isDead() or not self:isEnemy(target) then
+        return false
+    end
+    local armor_removed, possible = myz_zx_removal_plan(self, target)
+    if not possible then return false end
+
+    local qinggang_ready = self.player:hasWeapon("qinggang_sword")
+        or myz_zx_held_qinggang(self) ~= nil
+    local count = 0
+    for _, card in ipairs(myz_zx_handcards(self)) do
+        if myz_zx_is_burst_card(card)
+            and myz_zx_burst_effective(self, card, target, armor_removed, qinggang_ready) then
+            count = count + 1
+        end
+    end
+    return count > 0 and target:getHp() <= count + 1
+end
+
+local function myz_zx_choose_target(self, targets)
+    local candidates = {}
+    for _, target in ipairs(sgs.QList2Table(targets)) do
+        if myz_zx_can_burst(self, target) then
+            table.insert(candidates, target)
+        end
+    end
+    if #candidates == 0 then return nil end
+    -- 满足斩杀条件后优先选择威胁最高的目标，而不是随机选人。
+    self:sort(candidates, "threat")
+    return candidates[1]
+end
+
+local function myz_zx_should_equip_qinggang(self, target, card)
+    return target ~= nil and card ~= nil and card:inherits("QinggangSword")
+        and myz_zx_armor_blocks_any_slash(self, target)
+end
+
+local function myz_zx_should_remove_armor(self, target)
+    local armor_removed = myz_zx_removal_plan(self, target)
+    return armor_removed
+end
+
+local function myz_zx_should_drink(self)
+    local target = myz_zx_active_target(self)
+    if target == nil or self.player:hasUsed("Analeptic")
+        or self.player:hasFlag("drank") then
+        return false
+    end
+
+    local armor_removed, possible = myz_zx_removal_plan(self, target)
+    if not possible then return false end
+    local qinggang_ready = self.player:hasWeapon("qinggang_sword")
+        or myz_zx_held_qinggang(self) ~= nil
+    local has_analeptic, has_slash = false, false
+    for _, card in ipairs(myz_zx_handcards(self)) do
+        if card:inherits("Analeptic") and card:isAvailable(self.player) then
+            has_analeptic = true
+        elseif card:inherits("Slash")
+            and myz_zx_burst_effective(self, card, target, armor_removed, qinggang_ready) then
+            has_slash = true
+        end
+    end
+    return has_analeptic and has_slash
+end
+
+sgs.ai_skill_invoke.xiongluan = function(self)
+    local target = myz_zx_choose_target(self, self.room:getOtherPlayers(self.player))
+    self.myz_zx_planned_target = target
+    return target ~= nil
+end
 sgs.ai_skill_playerchosen.xuanzedaomeidan = function(self, targets)
-    return myz_enemy(self, targets, "handcard")
+    local planned = self.myz_zx_planned_target
+    self.myz_zx_planned_target = nil
+    if planned and myz_zx_can_burst(self, planned) then return planned end
+    return myz_zx_choose_target(self, targets)
 end
 sgs.ai_skill_invoke.congjian = true
 sgs.ai_skill_playerchosen.congjian = function(self, targets)
@@ -264,13 +504,246 @@ function SmartAI:getTurnUse()
     return myz_original_get_turn_use(self)
 end
 
+-- 雄乱发动后的专用出牌流程。
+-- 没有青釭剑且防具有效时先拆/顺；有酒时先喝酒；杀优先于其他伤害牌，
+-- 所有伤害牌均排在普通牌和酒之后。
+local myz_original_use_equip_card = SmartAI.useEquipCard
+function SmartAI:useEquipCard(card, use)
+    local target = myz_zx_active_target(self)
+    if target and myz_zx_should_equip_qinggang(self, target, card) then
+        use.card = card
+        return
+    end
+    return myz_original_use_equip_card(self, card, use)
+end
+
+local function myz_zx_try_force_armor_removal(self, card, use)
+    local target = myz_zx_active_target(self)
+    if target and myz_zx_is_armor_remover(card)
+        and myz_zx_should_remove_armor(self, target) then
+        local armor = target:getArmor()
+        if armor and self:hasTrickEffective(card, target) then
+            use.card = card
+            if use.to then
+                use.to:append(target)
+                sgs.ai_skill_cardchosen[card:objectName()] = armor:getEffectiveId()
+            end
+            return true
+        end
+    end
+    return false
+end
+
+local myz_original_use_snatch = SmartAI.useCardSnatch
+function SmartAI:useCardSnatch(card, use)
+    if myz_zx_try_force_armor_removal(self, card, use) then return end
+    return myz_original_use_snatch(self, card, use)
+end
+
+local myz_original_use_dismantlement = SmartAI.useCardDismantlement
+function SmartAI:useCardDismantlement(card, use)
+    if myz_zx_try_force_armor_removal(self, card, use) then return end
+    return myz_original_use_dismantlement(self, card, use)
+end
+
+local function myz_zx_planned_card_effective(self, card, target)
+    local armor_removed, possible = myz_zx_removal_plan(self, target)
+    if not possible then return false end
+    local qinggang_ready = self.player:hasWeapon("qinggang_sword")
+        or myz_zx_held_qinggang(self) ~= nil
+    return myz_zx_burst_effective(self, card, target, armor_removed, qinggang_ready)
+end
+
+local myz_original_use_card_slash = SmartAI.useCardSlash
+function SmartAI:useCardSlash(card, use)
+    local target = myz_zx_active_target(self)
+    if target then
+        if not self:slashIsAvailable() or not self.player:canSlash(target, true) then
+            return
+        end
+        local effective
+        if use.isDummy then
+            effective = myz_zx_planned_card_effective(self, card, target)
+        else
+            effective = myz_zx_burst_effective(
+                self, card, target, false, self.player:hasWeapon("qinggang_sword")
+            )
+        end
+        if effective then
+            use.card = card
+            if use.to then use.to:append(target) end
+        end
+        return
+    end
+    return myz_original_use_card_slash(self, card, use)
+end
+
+local myz_original_use_card_duel = SmartAI.useCardDuel
+function SmartAI:useCardDuel(card, use)
+    local target = myz_zx_active_target(self)
+    if target then
+        if self:hasTrickEffective(card, target) then
+            use.card = card
+            if use.to then use.to:append(target) end
+        end
+        return
+    end
+    return myz_original_use_card_duel(self, card, use)
+end
+
+local myz_original_use_trick_card = SmartAI.useTrickCard
+function SmartAI:useTrickCard(card, use)
+    local target = myz_zx_active_target(self)
+    if target and card:inherits("AOE") then
+        -- 用户明确要求以击杀雄乱目标为先，群体伤害即使波及友方也必须使用。
+        local effective
+        if use.isDummy then
+            effective = myz_zx_planned_card_effective(self, card, target)
+        else
+            effective = myz_zx_burst_effective(self, card, target, false, false)
+        end
+        if effective then use.card = card end
+        return
+    end
+    return myz_original_use_trick_card(self, card, use)
+end
+
+local myz_original_use_basic_card = SmartAI.useBasicCard
+function SmartAI:useBasicCard(card, use)
+    if card:inherits("Analeptic") and card:isAvailable(self.player)
+        and myz_zx_should_drink(self) then
+        use.card = card
+        return
+    end
+    return myz_original_use_basic_card(self, card, use)
+end
+
+-- 枪王在杀造成伤害后立即询问追加的杀；中途没有机会再喝酒，
+-- 此处只选择当前能实际命中的杀，全部有效杀耗尽后停止。
+sgs.ai_skill_cardask["@#qiangwang"] = function(self)
+    local target = myz_zx_active_target(self)
+    if target == nil then return "." end
+    local slashes = {}
+    for _, card in ipairs(myz_zx_handcards(self)) do
+        if card:inherits("Slash") and not self.player:isLocked(card)
+            and myz_zx_burst_effective(
+                self, card, target, false, self.player:hasWeapon("qinggang_sword")
+            ) then
+            table.insert(slashes, card)
+        end
+    end
+    if #slashes == 0 then return "." end
+    self:sortByUseValue(slashes, true)
+    return slashes[1]:getEffectiveId()
+end
+
+local myz_get_turn_use_with_zhanjue = SmartAI.getTurnUse
+function SmartAI:getTurnUse()
+    local turn_use = myz_get_turn_use_with_zhanjue(self)
+    local target = myz_zx_active_target(self)
+    if target == nil then return turn_use end
+
+    local seen = {}
+    for _, card in ipairs(turn_use) do
+        seen[card:getEffectiveId()] = true
+    end
+    local function add_card(card)
+        local card_id = card:getEffectiveId()
+        if not seen[card_id] then
+            seen[card_id] = true
+            table.insert(turn_use, card)
+        end
+    end
+
+    local held_qinggang = myz_zx_held_qinggang(self)
+    if held_qinggang and myz_zx_should_equip_qinggang(self, target, held_qinggang) then
+        add_card(held_qinggang)
+    end
+
+    if myz_zx_should_remove_armor(self, target) then
+        for _, card in ipairs(myz_zx_handcards(self)) do
+            if myz_zx_is_armor_remover(card) then add_card(card) end
+        end
+    end
+
+    if myz_zx_should_drink(self) then
+        for _, card in ipairs(myz_zx_handcards(self)) do
+            if card:inherits("Analeptic") and card:isAvailable(self.player) then
+                add_card(card)
+                break
+            end
+        end
+    end
+
+    local has_slash = false
+    for _, card in ipairs(turn_use) do
+        if card:inherits("Slash") then has_slash = true break end
+    end
+    if not has_slash and self:slashIsAvailable() then
+        local candidates = {}
+        for _, card in ipairs(myz_zx_handcards(self)) do
+            if card:inherits("Slash")
+                and myz_zx_planned_card_effective(self, card, target) then
+                table.insert(candidates, card)
+            end
+        end
+        self:sortByUseValue(candidates, true)
+        if #candidates > 0 then add_card(candidates[1]) end
+    end
+
+    for _, card in ipairs(myz_zx_handcards(self)) do
+        if (card:inherits("Duel") or card:inherits("AOE"))
+            and myz_zx_planned_card_effective(self, card, target) then
+            add_card(card)
+        end
+    end
+    return turn_use
+end
+
+local myz_original_dynamic_use_priority = SmartAI.getDynamicUsePriority
+local myz_original_sort_by_dynamic_use_priority = SmartAI.sortByDynamicUsePriority
+function SmartAI:sortByDynamicUsePriority(cards)
+    local target = myz_zx_active_target(self)
+    if target == nil then
+        return myz_original_sort_by_dynamic_use_priority(self, cards)
+    end
+
+    local held_qinggang = myz_zx_held_qinggang(self)
+    local should_remove = myz_zx_should_remove_armor(self, target)
+    local should_drink = myz_zx_should_drink(self)
+    local function priority(card)
+        local original = myz_original_dynamic_use_priority(self, card) or 0
+        if held_qinggang and card:getEffectiveId() == held_qinggang:getEffectiveId()
+            and myz_zx_should_equip_qinggang(self, target, card) then
+            return 300
+        elseif should_remove and myz_zx_is_armor_remover(card) then
+            return 290
+        elseif card:inherits("Analeptic") and should_drink then
+            return 90
+        elseif card:inherits("Slash") then
+            return 22
+        elseif card:inherits("Duel") then
+            return 21
+        elseif card:inherits("AOE") then
+            return 20
+        end
+        return 100 + math.max(original, 0)
+    end
+
+    table.sort(cards, function(a, b)
+        local va, vb = priority(a), priority(b)
+        if va ~= vb then return va > vb end
+        return a:getNumber() > b:getNumber()
+    end)
+end
+
 -- 武将策略索引：
 -- 吉平：蛊优先投放给回合临近和难回复的敌人，濒死保留自救资源。
 -- 张仪：连横交换区域牌，韬略只对敌方攻击判定。
 -- 新黄月英：灵心稳定摸牌，巧鉴把额外摸牌交给缺牌友方。
 -- 新司马懿：反馈拿敌方装备或保命牌，鬼才只在关键判定使用。
 -- 张星彩：枪舞按点数、距离和目标数选择杀。
--- 张绣：雄乱锁敌方核心，从谏优先支援友方。
+-- 张绣：雄乱按有效伤害牌和防具处理条件斩杀目标，发动后先拆防具、喝酒、集中追击。
 -- 牛辅：五箭按击杀、装备和群体收益逐项设置资源门槛。
 -- 麹义：保持最高手牌以触发骄恣，优先近距离目标。
 -- 狄青：保留梅花伤害牌，定略换掉低效用牌。

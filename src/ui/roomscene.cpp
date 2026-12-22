@@ -373,7 +373,7 @@ RoomScene::RoomScene(QMainWindow *main_window)
         log_box->setObjectName("log_box");
         log_box->setProperty("type", "border");
 
-        QGraphicsProxyWidget *log_box_widget = addWidget(log_box);
+        log_box_widget = addWidget(log_box);
         log_box_widget->setPos(114, -83);
         log_box_widget->setZValue(-2.0);
         log_box_widget->setObjectName("log_box_widget");
@@ -591,6 +591,38 @@ void RoomScene::adjustItems(QMatrix matrix){
         photos.at(i)->setPos(positions.at(i));
 
     reLayout(matrix);
+    alignRightSideBars();
+}
+
+void RoomScene::alignRightSideBars()
+{
+    // 右侧状态、记录、聊天三栏以最右边界作为整列基准。
+    QGraphicsItem *right_items[3] = {state_item, log_box_widget, chat_box_widget};
+    qreal right_edge = 0;
+    bool has_right_bar = false;
+    for(int i=0; i<3; i++){
+        if(right_items[i] == NULL)
+            continue;
+
+        qreal item_right = right_items[i]->sceneBoundingRect().right();
+        if(!has_right_bar || item_right > right_edge){
+            right_edge = item_right;
+            has_right_bar = true;
+        }
+    }
+
+    if(!has_right_bar)
+        return;
+
+    qreal delta = dashboard->sceneBoundingRect().right() - right_edge;
+    for(int i=0; i<3; i++){
+        if(right_items[i] != NULL)
+            right_items[i]->moveBy(delta, 0);
+    }
+
+    // 聊天输入框是 chat_box_widget 的子项会自动跟随；工具栏独立，需同步移动。
+    if(chat_widget != NULL)
+        chat_widget->moveBy(delta, 0);
 }
 
 QList<QPointF> RoomScene::getPhotoPositions() const{

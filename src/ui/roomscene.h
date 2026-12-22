@@ -202,6 +202,7 @@ private:
     QTextEdit *chat_box;
     QLineEdit *chat_edit;
     QGraphicsProxyWidget *chat_box_widget;
+    QGraphicsProxyWidget *log_box_widget;
     ChatWidget *chat_widget;
     RoomLayout *room_layout;
 
@@ -245,6 +246,7 @@ private:
     void createControlButtons();
     void createExtraButtons();
     void createReplayControlBar();
+    void alignRightSideBars();
 
     void fillGenerals1v1(const QStringList &names);
     void fillGenerals3v3(const QStringList &names);

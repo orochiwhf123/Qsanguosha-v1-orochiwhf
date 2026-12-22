@@ -812,7 +812,9 @@ xiongluanclear = sgs.CreateTriggerSkill{
 				--room:setPlayerProperty(player, "maxhp", sgs.QVariant(player:getMaxHp()+1))
 				--room:clearPlayerCardLock(p)
 				p:jilei(".")
-				--p:invoke("jilei", ".")
+				-- 保留发动阶段不通知人类客户端的设计；结束时只补同步清除，
+				-- 避免客户端状态残留，同时维持人类目标不受封锁的彩蛋效果。
+				p:invoke("jilei", ".")
 				room:setPlayerMark(p, "@xiongluan", 0)
 				room:setFixedDistance(player, p, -1)
 				--player:removeTag("XianzhenTarget")
