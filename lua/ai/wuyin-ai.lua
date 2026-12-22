@@ -798,7 +798,8 @@ sgs.ai_skill_playerchosen.shuanglong = function(self, targets)
     for _, player in ipairs(list) do
         if self.player:objectName() == player:objectName() then return player end
     end
-    return wuyin_enemy(self, list, "defense")
+    -- 没有可靠友方或本人可接收时宁可取消，也不能把装备送给敌人。
+    return nil
 end
 
 -- 五影陆逊：火营只在空手、攻击范围内有敌方目标时发动。

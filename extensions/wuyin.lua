@@ -869,34 +869,34 @@ local function shuanglong_ai_find_move(source_player, room)
     for _, owner in sgs.qlist(room:getAlivePlayers()) do
         if owner:objectName() ~= source_player:objectName() then
             local owner_score = 1
-            if ai then
-                if ai:isEnemy(owner) then
-                    owner_score = 3
-                elseif ai:isFriend(owner) then
-                    owner_score = 0
-                else
-                    owner_score = 2
-                end
+            local owner_is_friend = ai and ai:isFriend(owner) and not ai:isEnemy(owner)
+            if ai and ai:isEnemy(owner) then
+                owner_score = 3
+            elseif owner_is_friend then
+                owner_score = 0
+            elseif ai then
+                owner_score = 2
             end
             if owner_score > 0 then
                 for _, card in sgs.qlist(owner:getEquips()) do
                     for _, receiver in sgs.qlist(room:getAlivePlayers()) do
                         if shuanglong_can_receive(receiver, card) then
-                            local receiver_score = 2
-                            if ai then
-                                if receiver:objectName() == source_player:objectName() then
-                                    receiver_score = 3
-                                elseif ai:isFriend(receiver) then
-                                    receiver_score = 4
-                                elseif ai:isEnemy(receiver) then
-                                    receiver_score = 1
-                                end
+                            -- 只允许自己或明确友方接收；自己永远是最可靠的友方，
+                            -- 其次才是 AI 当前识别出的其他友方。中立和敌方即使
+                            -- 有空槽也绝不移交，没有可靠接收者时安全跳过。
+                            local receiver_score = 0
+                            if receiver:objectName() == source_player:objectName() then
+                                receiver_score = 3
+                            elseif ai and ai:isFriend(receiver) and not ai:isEnemy(receiver) then
+                                receiver_score = 2
                             end
-                            local score = owner_score * 10 + receiver_score
-                            if not best_score or score > best_score then
-                                best_score = score
-                                best_card = card
-                                best_to = receiver
+                            if receiver_score > 0 then
+                                local score = owner_score * 10 + receiver_score
+                                if not best_score or score > best_score then
+                                    best_score = score
+                                    best_card = card
+                                    best_to = receiver
+                                end
                             end
                         end
                     end
