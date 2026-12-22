@@ -11,9 +11,12 @@
 #include "banpair.h"
 #include "server.h"
 #include "audio.h"
+#include "crashreporter.h"
 
 int main(int argc, char *argv[])
 {    
+    CrashReporter::install();
+
     if(argc > 1 && strcmp(argv[1], "-server") == 0)
         new QCoreApplication(argc, argv);
     else
@@ -52,7 +55,9 @@ int main(int argc, char *argv[])
         else
             printf("Starting failed!\n");
 
-        return qApp->exec();
+        const int result = qApp->exec();
+        CrashReporter::shutdown();
+        return result;
     }
 
     QFile file("sanguosha.qss");
@@ -84,5 +89,7 @@ int main(int argc, char *argv[])
         }
     }
 
-    return qApp->exec();
+    const int result = qApp->exec();
+    CrashReporter::shutdown();
+    return result;
 }

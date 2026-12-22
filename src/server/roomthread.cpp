@@ -4,8 +4,10 @@
 #include "gamerule.h"
 #include "ai.h"
 #include "settings.h"
+#include "crashreporter.h"
 
 #include <QTime>
+#include <QDateTime>
 
 LogMessage::LogMessage()
     :from(NULL)
@@ -161,6 +163,182 @@ QString EventTriplet::toString() const{
             .arg(target->objectName()).arg(target->getGeneralName())
             .arg(data->toString()).arg(data->typeName());
 }
+
+namespace {
+
+QString diagnosticEventName(TriggerEvent event)
+{
+    switch (event) {
+    case GameStart: return "GameStart";
+    case GameStarted: return "GameStarted";
+    case TurnStart: return "TurnStart";
+    case PhaseChange: return "PhaseChange";
+    case DrawNCardsDone: return "DrawNCardsDone";
+    case StartJudge: return "StartJudge";
+    case FinishJudge: return "FinishJudge";
+    case Pindian: return "Pindian";
+    case Predamage: return "Predamage";
+    case Predamaged: return "Predamaged";
+    case DamageDone: return "DamageDone";
+    case Damage: return "Damage";
+    case Damaged: return "Damaged";
+    case DamageComplete: return "DamageComplete";
+    case Dying: return "Dying";
+    case Death: return "Death";
+    case SlashProceed: return "SlashProceed";
+    case SlashHit: return "SlashHit";
+    case JinkUsed: return "JinkUsed";
+    case CardAsked: return "CardAsked";
+    case CardUseAsk: return "CardUseAsk";
+    case CardUsed: return "CardUsed";
+    case CardResponsed: return "CardResponsed";
+    case CardDiscarded: return "CardDiscarded";
+    case ChoiceMade: return "ChoiceMade";
+    case CardEffect: return "CardEffect";
+    case CardEffected: return "CardEffected";
+    case CardFinished: return "CardFinished";
+    case GameOverJudge: return "GameOverJudge";
+    default: return QString();
+    }
+}
+
+QString diagnosticDetails(TriggerEvent event, ServerPlayer *target, QVariant &data)
+{
+    QStringList details;
+    if (target) {
+        details << QString("target=%1[%2]")
+                   .arg(target->objectName())
+                   .arg(target->getGeneralName());
+    } else {
+        details << "target=.";
+    }
+    details << QString("data=%1").arg(QString::fromLatin1(data.typeName()));
+
+    if (data.canConvert<PhaseChangeStruct>()) {
+        const PhaseChangeStruct phase = data.value<PhaseChangeStruct>();
+        details << QString("phase=%1->%2").arg(phase.from).arg(phase.to);
+    } else if (data.canConvert<CardUseStruct>()) {
+        const CardUseStruct use = data.value<CardUseStruct>();
+        if (use.card) {
+            details << QString("card=%1[%2]")
+                       .arg(use.card->objectName())
+                       .arg(use.card->getSkillName());
+        }
+        if (use.from)
+            details << "from=" + use.from->objectName();
+        QStringList targets;
+        foreach (ServerPlayer *player, use.to)
+            targets << player->objectName();
+        details << "to=" + (targets.isEmpty() ? QString(".") : targets.join("+"));
+    } else if (data.canConvert<JudgeStar>()) {
+        JudgeStar judge = data.value<JudgeStar>();
+        if (judge) {
+            details << "reason=" + judge->reason;
+            if (judge->card)
+                details << "card=" + judge->card->objectName();
+        }
+    } else if (data.canConvert<DamageStruct>()) {
+        const DamageStruct damage = data.value<DamageStruct>();
+        if (damage.from)
+            details << "from=" + damage.from->objectName();
+        if (damage.to)
+            details << "to=" + damage.to->objectName();
+        details << QString("amount=%1").arg(damage.damage);
+        if (damage.card)
+            details << "card=" + damage.card->objectName();
+    } else if (event == CardAsked || event == CardUseAsk
+               || event == ChoiceMade) {
+        const QString text = data.toString();
+        if (!text.isEmpty())
+            details << "value=" + text;
+    }
+
+    return details.join(" ");
+}
+
+QString diagnosticPlayerCards(ServerPlayer *player)
+{
+    QStringList cards;
+    foreach (const Card *card, player->getCards("e")) {
+        if (card)
+            cards << card->objectName();
+    }
+    foreach (const Card *card, player->getCards("j")) {
+        if (card)
+            cards << ("judge:" + card->objectName());
+    }
+    return cards.isEmpty() ? QString("-") : cards.join(",");
+}
+
+QString diagnosticSnapshot(
+        Room *room,
+        TriggerEvent event,
+        ServerPlayer *target,
+        QVariant &data)
+{
+    QStringList lines;
+    ServerPlayer *current = room->getCurrent();
+    lines << QString("time=%1")
+             .arg(QDateTime::currentDateTime().toString(
+                      "yyyy-MM-dd HH:mm:ss.zzz"));
+    lines << QString("event=%1").arg(diagnosticEventName(event));
+    lines << diagnosticDetails(event, target, data);
+    lines << QString("mode=%1 room_thread=%2")
+             .arg(room->getMode())
+             .arg(reinterpret_cast<quintptr>(QThread::currentThread()), 0, 16);
+
+    if (current) {
+        lines << QString("current=%1[%2] phase=%3 hp=%4/%5 hand=%6")
+                 .arg(current->objectName())
+                 .arg(current->getGeneralName())
+                 .arg(current->getPhase())
+                 .arg(current->getHp())
+                 .arg(current->getMaxHP())
+                 .arg(current->getHandcardNum());
+    } else {
+        lines << "current=.";
+    }
+
+    foreach (ServerPlayer *player, room->getPlayers()) {
+        lines << QString("player=%1 screen=%2 general=%3 general2=%4 "
+                         "role=%5 alive=%6 hp=%7/%8 hand=%9 cards=%10")
+                 .arg(player->objectName())
+                 .arg(player->screenName())
+                 .arg(player->getGeneralName())
+                 .arg(player->getGeneral2Name())
+                 .arg(player->getRole())
+                 .arg(player->isAlive())
+                 .arg(player->getHp())
+                 .arg(player->getMaxHP())
+                 .arg(player->getHandcardNum())
+                 .arg(diagnosticPlayerCards(player));
+    }
+    return lines.join("\n") + "\n";
+}
+
+bool shouldWriteSnapshot(TriggerEvent event)
+{
+    switch (event) {
+    case GameStart:
+    case GameStarted:
+    case TurnStart:
+    case PhaseChange:
+    case FinishJudge:
+    case Damage:
+    case Damaged:
+    case Dying:
+    case Death:
+    case CardUsed:
+    case CardResponsed:
+    case ChoiceMade:
+    case GameOverJudge:
+        return true;
+    default:
+        return false;
+    }
+}
+
+} // namespace
 
 RoomThread::RoomThread(Room *room)
     :QThread(NULL), room(room)
@@ -439,6 +617,17 @@ static bool CompareByPriority(const TriggerSkill *a, const TriggerSkill *b){
 
 bool RoomThread::trigger(TriggerEvent event, ServerPlayer *target, QVariant &data){
     Q_ASSERT(QThread::currentThread() == this);
+
+    const QString diagnostic_name = diagnosticEventName(event);
+    if (!diagnostic_name.isEmpty()) {
+        CrashReporter::writeEvent(
+                    diagnostic_name,
+                    diagnosticDetails(event, target, data));
+    }
+    if (CrashReporter::isActive() && shouldWriteSnapshot(event)) {
+        CrashReporter::writeGameState(
+                    diagnosticSnapshot(room, event, target, data));
+    }
 
     // push it to event stack
     EventTriplet triplet(event, target, &data);

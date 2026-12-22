@@ -22,6 +22,7 @@
 #include <QDateTime>
 #include <QFile>
 #include <QTextStream>
+#include "crashreporter.h"
 
 Room::Room(QObject *parent, const QString &mode)
     :QThread(parent), mode(mode), current(NULL), reply_player(NULL), pile1(Sanguosha->getRandomCards()),
@@ -148,6 +149,7 @@ QList<ServerPlayer *> Room::getAlivePlayers() const{
 }
 
 void Room::output(const QString &message){
+    CrashReporter::writeLog("ROOM", message);
     emit room_message(message);
 }
 

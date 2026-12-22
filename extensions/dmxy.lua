@@ -1727,8 +1727,10 @@ dnfjingtong=sgs.CreateTriggerSkill{
 		local effect		
 		if(event == sgs.SlashProceed) then
 			effect = data:toSlashEffect()
+			if not effect or not effect.from then return false end
 			if not effect.from:hasSkill(self:objectName()) then return false end 
-			if effect.from:getWeapon():getRange()==5 then
+			local weapon = effect.from:getWeapon()
+			if weapon and weapon:getRange()==5 then
 						if not room:askForSkillInvoke(effect.from,"dnfjingtong",data) then return end
 				--local log= sgs.LogMessage()
 					--log.type = "#dnfjingtong"
@@ -1752,8 +1754,10 @@ dnfjingtong=sgs.CreateTriggerSkill{
 			return
 		elseif event == sgs.SlashEffect then
 			effect = data:toSlashEffect()
+			if not effect or not effect.from then return false end
 			if not effect.from:hasSkill(self:objectName()) then return false end 
-			if effect.from:getWeapon():getRange()~=2 then return end
+			local weapon = effect.from:getWeapon()
+			if not weapon or weapon:getRange()~=2 then return end
 			if effect.to:isAllNude() then return end
 			if not room:askForSkillInvoke(effect.from,"dnfjingtong",data) then return end
 			room:obtainCard(player,room:askForCardChosen(effect.from,effect.to,"hej",self:objectName()))
@@ -1762,9 +1766,11 @@ dnfjingtong=sgs.CreateTriggerSkill{
 			return
 		elseif event == sgs.Damage then
 			local damage = data:toDamage()
+			if not damage.from or not damage.to then return false end
 			if not damage.from:hasSkill(self:objectName()) then return false end 
 			--if damage.from:getAttackRange()~=3 then return end
-			 if damage.from:getWeapon():getRange()~=3 then return end
+			local weapon = damage.from:getWeapon()
+			if not weapon or weapon:getRange()~=3 then return end
 			if not damage.to:isAlive() then return end
 			if (not damage.card)or(not damage.card:inherits("Slash")) then return end 
 			--if damage.to:isNude() then return end

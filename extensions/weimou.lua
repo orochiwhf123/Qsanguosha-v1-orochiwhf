@@ -373,16 +373,24 @@ shencelimit = sgs.CreateTriggerSkill
 		local room = player:getRoom()
 		local owner = room:findPlayerBySkillName(self:objectName())
 		if not owner or owner:isDead() then return false end
-		
-		if event == sgs.PhaseChange and owner:getPhase() == sgs.Player_Finish then
-		room:setPlayerMark(owner, "shenceused", 0) -- 阶段转换时清除标记
-		else
-		
-		local use=data:toCardUse()
-		if use.card:getSkillName()~="shence" then return false end
-			if use.from:objectName()==owner:objectName() then room:setPlayerMark(owner,"shenceused",owner:getMark("shenceused")+1) end
-			--if damage.from:objectName()==owner:objectName() then owner:gainMark("zhanjuewin") end 这个写法会有获得标记的提示，哪怕是隐性标记
+
+		-- PhaseChange 的 data 是阶段数据，不能落入 CardUsed 分支调用 toCardUse()。
+		if event == sgs.PhaseChange then
+			if player:objectName() == owner:objectName()
+				and owner:getPhase() == sgs.Player_Finish then
+				room:setPlayerMark(owner, "shenceused", 0)
 			end
+			return false
+		end
+
+		if event ~= sgs.CardUsed then return false end
+
+		local use = data:toCardUse()
+		if not use or not use.card or not use.from then return false end
+		if use.card:getSkillName() ~= "shence" then return false end
+		if use.from:objectName() == owner:objectName() then
+			room:setPlayerMark(owner, "shenceused", owner:getMark("shenceused") + 1)
+		end
 	end,
 }
 

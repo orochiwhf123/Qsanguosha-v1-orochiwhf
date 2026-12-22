@@ -643,7 +643,11 @@ mouluecard=sgs.CreateSkillCard{
 	target_fixed=true,
 	will_throw=false,
 	on_use = function(self, room, source, targets)
-		room:moveCardTo(self,nil,sgs.Player_DrawPile,true)
+		-- 只移动本技能牌绑定的实体手牌，避免把虚拟技能牌本身送入牌堆。
+		if self:getSubcards():length() ~= 1 then return end
+		local card = sgs.Sanguosha:getCard(self:getSubcards():first())
+		if not card then return end
+		room:moveCardTo(card,nil,sgs.Player_DrawPile,true)
 	end,
 }
 
@@ -683,9 +687,8 @@ moulue=sgs.CreateTriggerSkill{
 		if not splayer:askForSkillInvoke(self:objectName()) then return end
 		
 		local card = judge.card
-		data_card = sgs.QVariant(0)
-		data_card:setValue(card)
-	    splayer:obtainCard(card)
+		if not card then return false end
+		splayer:obtainCard(card)
 		
 		if splayer:isKongcheng() then return end
 		
@@ -900,40 +903,62 @@ LuamingshiVS=sgs.CreateViewAsSkill{
 		return pattern=="@@Luamingshi"
 	end,
 }
-Luamingshi=sgs.CreateTriggerSkill--名士：回合结束阶段，你可以指定至多X+1名角色，直到你的下回合开始，这些角色首次受到伤害后，伤害来源将武将牌翻面。（X为你已损体力值）
+
+-- “名”标记不单独记录施放者，因此清空时同时覆盖存活角色和已死亡角色。
+local function clearMingshiMark(room, player)
+	if player and player:getMark("@mingshidebuff") ~= 0 then
+		room:setPlayerMark(player, "@mingshidebuff", 0)
+	end
+end
+
+local function clearMingshiMarks(room)
+	for _, p in sgs.qlist(room:getAllPlayers(true)) do
+		clearMingshiMark(room, p)
+	end
+end
+
+-- 名士：回合结束阶段指定至多X+1名角色。这些角色首次受伤时移去
+-- 其“名”标记并翻面伤害来源；孔融的下回合开始或孔融死亡时清除全部标记。
+Luamingshi=sgs.CreateTriggerSkill
 {
 	name="Luamingshi",
 	--frequency = sgs.Skill_Limited,
 	events={sgs.PhaseChange},
 	view_as_skill=LuamingshiVS,
 	on_trigger=function(self,event,player,data)
-		  local room = player:getRoom()
-		  
-		  if event == sgs.PhaseChange and player:getPhase() == sgs.Player_Finish then
-		  if not player:askForSkillInvoke(self:objectName()) then return end
-		  room:askForUseCard(player, "@@Luamingshi", "mingshitip")
-		  end
-		  
-		  if event == sgs.PhaseChange and player:getPhase() == sgs.Player_RoundStart then
-		  for _,p in sgs.qlist(room:getAllPlayers()) do
-		  if p:getMark("@mingshidebuff")~=0 then 
-		  room:setPlayerMark(p,"@mingshidebuff",0)
-		  end
-		  end
-		  end
+		local room = player:getRoom()
+
+		if event == sgs.PhaseChange and player:getPhase() == sgs.Player_Finish then
+			if not player:askForSkillInvoke(self:objectName()) then return end
+			room:askForUseCard(player, "@@Luamingshi", "mingshitip")
+		end
+
+		if event == sgs.PhaseChange and player:getPhase() == sgs.Player_RoundStart then
+			clearMingshiMarks(room)
+		end
 	end,
 }
 
 mingshixiaoguo=sgs.CreateTriggerSkill{
 	name="#mingshixiaoguo",
 	frequency=sgs.Skill_Compulsory,
-	events={sgs.Damaged},
+	events={sgs.Damaged, sgs.Death},
 	on_trigger=function(self,event,player,data)
 		local room=player:getRoom()
+		if event == sgs.Death then
+			-- 死亡事件发生在 loseAllSkills() 之前，此处仍能用 Luamingshi 识别孔融。
+			if player:hasSkill("Luamingshi") then
+				clearMingshiMarks(room)
+			else
+				-- 带标记角色死亡时也清除自身标记，避免复活后残留旧效果。
+				clearMingshiMark(room, player)
+			end
+			return false
+		end
 		local damage=data:toDamage()
-		if damage.to:getMark("@mingshidebuff")>0 then
-		damage.from:turnOver()
-		room:setPlayerMark(damage.to,"@mingshidebuff",0)
+		if damage.to:getMark("@mingshidebuff") > 0 then
+			if damage.from then damage.from:turnOver() end
+			clearMingshiMark(room, damage.to)
 		end
 	end,
 	can_trigger=function(self,target)
@@ -1868,7 +1893,7 @@ sgs.LoadTranslationTable{
 ["@mingshidebuff"]="名", 
 ["$Luamingshi1"]="谦谦君子之风，英伟冠世之资。",
 ["$Luamingshi2"]="哼，道貌岸然之辈罢了！",
-[":Luamingshi"] = "回合结束阶段，你可以指定至多Ｘ＋１名角色各获得一枚“名”标记，直到你的下回合开始，这些角色首次受到伤害后，伤害来源将武将牌翻面（Ｘ为你已损体力值）。", 
+[":Luamingshi"] = "回合结束阶段，你可以指定至多Ｘ＋１名角色各获得一枚“名”标记。直到你的下回合开始前，这些角色首次受到伤害时，清除其“名”标记；若本次伤害有来源，令伤害来源翻面。你的下回合开始时或你死亡时，清除所有“名”标记（Ｘ为你已损体力值）。", 
 ["mingshitip"] = "请选择角色", 
 ["~kr"] = "人生自有命，但恨生日稀。", 
 

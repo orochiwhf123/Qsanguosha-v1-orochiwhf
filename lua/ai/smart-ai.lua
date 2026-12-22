@@ -10,7 +10,7 @@ math.randomseed(os.time())
 -- SmartAI is the base class for all other specialized AI classes
 SmartAI = class "SmartAI"
 
-version = "QSanguosha AI 20130407 (V0.9.5 Stable Return)"
+version = "QSanguosha AI 20261222 (orochiwhf Maintained)"
 --- this function is only function that exposed to the host program
 --- and it clones an AI instance by general name
 -- @param player The ServerPlayer object that want to create the AI object
@@ -2775,8 +2775,8 @@ function SmartAI:getTurnUse()
 			end
 		end
 
-		local type = card:getTypeId()
-		local method_name = "use" .. sgs.ai_type_name[type + 1] .. "Card"
+		local card_type = card:getTypeId()
+		local method_name = "use" .. sgs.ai_type_name[card_type + 1] .. "Card"
 		local use_method = self[method_name]
 		local success, err
 		if type(use_method) == "function" then
@@ -2847,8 +2847,8 @@ function SmartAI:activate(use)
 	self:sortByDynamicUsePriority(self.toUse)
 	for _, card in ipairs(self.toUse) do
 		if not self.player:isJilei(card) and not self.player:isLocked(card) then
-			local type = card:getTypeId()
-			local method_name = "use" .. sgs.ai_type_name[type + 1] .. "Card"
+			local card_type = card:getTypeId()
+			local method_name = "use" .. sgs.ai_type_name[card_type + 1] .. "Card"
 			local use_method = self[method_name]
 			-- 在独立的 CardUseStruct 中模拟实际出牌；异常项只丢弃本次尝试，
 			-- 不让已经构造了一半的目标写回引擎并拖垮后续手牌。

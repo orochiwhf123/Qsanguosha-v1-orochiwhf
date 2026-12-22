@@ -8,6 +8,7 @@
 #include "contestdb.h"
 #include "choosegeneraldialog.h"
 #include "customassigndialog.h"
+#include "crashreporter.h"
 
 #include <QInputDialog>
 #include <QMessageBox>
@@ -1164,7 +1165,10 @@ void Server::broadcast(const QString &msg){
 }
 
 bool Server::listen(){
-    return server->listen();
+    const bool listening = server->listen();
+    if(listening)
+        CrashReporter::startForServer(Sanguosha->getVersion());
+    return listening;
 }
 
 void Server::daemonize(){

@@ -952,13 +952,20 @@ local function jianhun_hand_slash(player)
     return nil
 end
 
+-- 剑冢里的牌是 Card 基类对象，不能调用 Weapon::getRange()；
+-- 与通用 AI 一致，通过类名查询引擎登记的武器攻击范围。
+local function jianhun_weapon_range(card)
+    if not card then return 0 end
+    return sgs.weapon_range[card:className()] or 0
+end
+
 local function jianhun_best_pile_weapons(player)
     local best_weapons = {}
     local best_range = -1
     for _, card_id in sgs.qlist(player:getPile("jianpile2")) do
         local card = sgs.Sanguosha:getCard(card_id)
         if card and card:inherits("Weapon") then
-            local range = card:getRange()
+            local range = jianhun_weapon_range(card)
             if range > best_range then
                 best_range = range
                 best_weapons = {card}
@@ -971,7 +978,7 @@ local function jianhun_best_pile_weapons(player)
 end
 
 local function jianhun_can_reach_enemy(self, weapon, slash)
-    local weapon_range = weapon:getRange()
+    local weapon_range = jianhun_weapon_range(weapon)
     for _, enemy in ipairs(self.enemies) do
         if enemy:isAlive() and enemy:objectName() ~= self.player:objectName() then
             -- distanceTo 已计入己方-1马、敌方+1马和距离类技能；
@@ -1012,7 +1019,7 @@ sgs.ai_skill_askforag.jianji_card = function(self, card_ids)
     for _, card_id in ipairs(card_ids) do
         local card = sgs.Sanguosha:getCard(card_id)
         if card and card:inherits("Weapon") then
-            local range = card:getRange()
+            local range = jianhun_weapon_range(card)
             if range > best_range then
                 best_range = range
                 best_weapons = {card}

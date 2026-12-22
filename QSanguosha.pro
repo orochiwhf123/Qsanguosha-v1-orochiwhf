@@ -37,6 +37,7 @@ SOURCES += \
         src/core/banpair.cpp \
 	src/core/card.cpp \
 	src/core/engine.cpp \
+	src/core/crashreporter.cpp \
 	src/core/exppattern.cpp \
 	src/core/general.cpp \
 	src/core/lua-wrapper.cpp \
@@ -167,6 +168,7 @@ HEADERS += \
 	src/client/clientplayer.h \
 	src/client/clientstruct.h \
 	src/core/audio.h \
+        src/core/crashreporter.h \
         src/core/banpair.h \
 	src/core/card.h \
 	src/core/engine.h \
