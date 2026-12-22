@@ -136,6 +136,7 @@ function sgs.ai_slash_prohibit.enyuan(self)
 end
 
 sgs.ai_skill_use["@@xuanhuo"] = function(self, prompt)
+	self.xhtarget = nil
 	local lord = self.room:getLord()
 	local killloyal = 0
 	local robequip = 0

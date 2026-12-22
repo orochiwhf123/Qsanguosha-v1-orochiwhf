@@ -490,6 +490,7 @@ sgs.ai_skill_use["@@miji!"] = function(self, prompt)
 end
 
 sgs.ai_skill_invoke.qianxi = function(self, data)
+	self.qianxitarget = nil
 	for _, tmp in sgs.qlist(self.room:getOtherPlayers(self.player)) do
 		if self.player:distanceTo(tmp) == 1 and self:isEnemy(tmp) then
 			self.qianxitarget = tmp

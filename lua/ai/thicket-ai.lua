@@ -131,6 +131,8 @@ sgs.ai_skill_choice.yinghun = function(self, choices)
 end
 
 sgs.ai_skill_use["@@yinghun"] = function(self, prompt)
+	self.yinghun = nil
+	self.yinghunchoice = nil
 	local x = self.player:getLostHp()
 	if x == 1 and #self.friends == 1 then
 		return "."

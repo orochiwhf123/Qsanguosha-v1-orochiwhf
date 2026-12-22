@@ -89,8 +89,11 @@ sgs.ai_skill_use["@@qiaoshui"] = function(self, prompt)
 	return "."
 end
 
-sgs.ai_skill_choice["qiaoshui"] = function(self, choices)
+sgs.ai_skill_choice["qiaoshui"] = function(self, choices, data)
+	self.qiaoshuitarget = nil
+	if not data then return "cancel" end
 	local use = data:toCardUse()
+	if not use or not use.card then return "cancel" end
 	if use.card:isKindOf("AOE") then
 		for _, friend in ipairs(self.friends_noself) do
 			if not self.room:isProhibited(self.player, friend, use.card) then
@@ -114,7 +117,7 @@ sgs.ai_skill_choice["qiaoshui"] = function(self, choices)
 		end
 	else
 		local useto = sgs.QList2Table(use.to)
-		if #use.to > 0 and self:isEnemy(useto[1]) then
+		if use.to:length() > 0 and self:isEnemy(useto[1]) then
 			for _, enemy in ipairs(self.enemies) do
 				if not table.contains(useto, enemy) then
 					self.qiaoshuitarget = enemy
@@ -268,7 +271,7 @@ end
 sgs.ai_skill_invoke.zhuikong = function(self, data)
 	local player = self.room:getCurrent()
 	local max_card = self:getMaxCard()
-	if max_card:getNumber() > 11 then
+	if max_card and max_card:getNumber() > 11 then
 		return self:isEnemy(player)
 	end
 end

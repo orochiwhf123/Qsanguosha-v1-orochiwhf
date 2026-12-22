@@ -61,6 +61,7 @@ sgs.ai_use_priority.fuluancard = 5.8
 sgs.ai_chaofeng.wangyuanji = 2
 
 sgs.ai_skill_invoke.zhaoxin = function(self, data)
+	self.zhaoxintarget = nil
 	local target
 	self:sort(self.enemies,"defense")
 	for _,enemy in ipairs(self.enemies) do

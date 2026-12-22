@@ -206,7 +206,7 @@ sgs.ai_skill_use["@@bifa"] = function(self, prompt)
 	end
 	local cards = sgs.QList2Table(self.player:getCards("h"))
 	self:sortByUseValue(cards, true)
-	if self:getUseValue(cards[1]) < 5 and target then
+	if target and #cards > 0 and self:getUseValue(cards[1]) < 5 then
 		return "@BifaCard=" .. cards[1]:getEffectiveId() .. "->" .. target:objectName()
 	end
 	return "."
@@ -522,6 +522,8 @@ local duwu_skill={}
 duwu_skill.name = "duwu"
 table.insert(sgs.ai_skills, duwu_skill)
 duwu_skill.getTurnUseCard=function(self)
+    -- 每次重新规划前清空旧目标，避免上一轮残留目标与空 card_str 拼出非法虚拟牌。
+    self.duwutarget = nil
     if not self.player:hasUsed("DuwuCard") and not self.player:isNude() then
 		local card_str
 		self:sort(self.enemies)
@@ -540,14 +542,16 @@ duwu_skill.getTurnUseCard=function(self)
 				end
 			end
 		end
-		if self.duwutarget then
+		if self.duwutarget and card_str then
 			return sgs.Card_Parse("@DuwuCard=" .. card_str)
 		end
 	end
 end
 sgs.ai_skill_use_func["DuwuCard"]=function(card,use,self)
-	if use.to then use.to:append(self.duwutarget) end
-	use.card=card
+	if self.duwutarget and self.duwutarget:isAlive() then
+		if use.to then use.to:append(self.duwutarget) end
+		use.card=card
+	end
 end
 
 -- sp dusts

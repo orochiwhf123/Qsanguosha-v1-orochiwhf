@@ -641,8 +641,8 @@ end
 
 function SmartAI:sortByDynamicUsePriority(cards)
 	local compare_func = function(a,b)
-		local value1 = self:getDynamicUsePriority(a)
-		local value2 = self:getDynamicUsePriority(b)
+		local value1 = self:getDynamicUsePrioritySafely(a)
+		local value2 = self:getDynamicUsePrioritySafely(b)
 
 		if value1 ~= value2 then
 			return value1 > value2
@@ -652,6 +652,21 @@ function SmartAI:sortByDynamicUsePriority(cards)
 	end
 
 	table.sort(cards, compare_func)
+end
+
+function SmartAI:reportAIPlanningError(context, err)
+	self.room:writeToConsole("[AI guard] " .. tostring(context) .. ": " .. tostring(err))
+end
+
+-- 动态优先级会再次模拟出牌；单张牌的模拟异常不能中断整轮规划。
+function SmartAI:getDynamicUsePrioritySafely(card)
+	local success, value = pcall(self.getDynamicUsePriority, self, card)
+	if not success then
+		self:reportAIPlanningError("getDynamicUsePriority", value)
+		return 0
+	end
+	if type(value) ~= "number" then return 0 end
+	return value
 end
 
 function SmartAI:sortByCardNeed(cards)
@@ -2761,9 +2776,18 @@ function SmartAI:getTurnUse()
 		end
 
 		local type = card:getTypeId()
-		self["use" .. sgs.ai_type_name[type + 1] .. "Card"](self, card, dummy_use)
+		local method_name = "use" .. sgs.ai_type_name[type + 1] .. "Card"
+		local use_method = self[method_name]
+		local success, err
+		if type(use_method) == "function" then
+			success, err = pcall(use_method, self, card, dummy_use)
+		else
+			success, err = false, "missing method " .. method_name
+		end
 
-		if dummy_use.card then
+		if not success then
+			self:reportAIPlanningError(method_name, err)
+		elseif dummy_use.card then
 			if (card:inherits("Slash")) then
 				if slashAvail > 0 then
 					slashAvail = slashAvail-1
@@ -2788,24 +2812,66 @@ function SmartAI:getTurnUse()
 
 	for _,card in ipairs(deferred_peaches) do
 		local dummy_use = {isDummy = true}
-		self:useBasicCard(card,dummy_use)
-		if dummy_use.card then table.insert(turnUse,card) end
+		local success, err = pcall(self.useBasicCard, self, card, dummy_use)
+		if not success then
+			self:reportAIPlanningError("deferred Peach", err)
+		elseif dummy_use.card then
+			table.insert(turnUse,card)
+		end
 	end
 
 	return turnUse
 end
 
 function SmartAI:activate(use)
-	self:updatePlayers()
-	self:assignKeep(self.player:getHp(),true)
-	self.toUse  = self:getTurnUse()
+	local success, err = pcall(self.updatePlayers, self)
+	if not success then
+		self:reportAIPlanningError("updatePlayers", err)
+	end
+	success, err = pcall(self.assignKeep, self, self.player:getHp(), true)
+	if not success then
+		self:reportAIPlanningError("assignKeep", err)
+	end
+
+	local planned
+	success, planned = pcall(self.getTurnUse, self)
+	if success and planned then
+		self.toUse = planned
+	else
+		if not success then
+			self:reportAIPlanningError("getTurnUse", planned)
+		end
+		-- 整轮规划意外失败时，至少按实体手牌逐张尝试，避免直接空过。
+		self.toUse = sgs.QList2Table(self.player:getHandcards())
+	end
 	self:sortByDynamicUsePriority(self.toUse)
 	for _, card in ipairs(self.toUse) do
 		if not self.player:isJilei(card) and not self.player:isLocked(card) then
 			local type = card:getTypeId()
-			self["use" .. sgs.ai_type_name[type + 1] .. "Card"](self, card, use)
+			local method_name = "use" .. sgs.ai_type_name[type + 1] .. "Card"
+			local use_method = self[method_name]
+			-- 在独立的 CardUseStruct 中模拟实际出牌；异常项只丢弃本次尝试，
+			-- 不让已经构造了一半的目标写回引擎并拖垮后续手牌。
+			local candidate = sgs.CardUseStruct()
+			candidate.from = use.from
+			local success, err
+			if type(use_method) == "function" then
+				success, err = pcall(use_method, self, card, candidate)
+			else
+				success, err = false, "missing method " .. method_name
+			end
 
-			if use:isValid() then
+			if not success then
+				self:reportAIPlanningError(method_name, err)
+			elseif candidate:isValid() then
+				use.card = candidate.card
+				if use.to and candidate.to then
+					for _, target in sgs.qlist(candidate.to) do
+						if not use.to:contains(target) then
+							use.to:append(target)
+						end
+					end
+				end
 				self.toUse = nil
 				return
 			end
@@ -2853,7 +2919,7 @@ function SmartAI:shouldUsePeachForDiscard()
 	if self:hasLowHpHumanFriend() then
 		local peaches = 0
 		local discardable_nonpeach = 0
-		for _, card in ipairs(self.player:getHandcards()) do
+		for _, card in sgs.qlist(self.player:getHandcards()) do
 			if card:inherits("Peach") then
 				peaches = peaches + 1
 			elseif not self.player:isJilei(card) then
@@ -3527,9 +3593,19 @@ function SmartAI:fillSkillCards(cards)
 		end
 	end
 	for _,skill in ipairs(sgs.ai_skills) do
-		if self:hasSkill(skill) then
-			local skill_card = skill.getTurnUseCard(self)
-			if #cards == 0 then skill_card = skill.getTurnUseCard(self,true) end
+		if self:hasSkill(skill) and type(skill.getTurnUseCard) == "function" then
+			-- 单个扩展技能的规划错误不能拖垮整轮出牌；记录错误并跳过该技能。
+			local success, skill_card = pcall(skill.getTurnUseCard,self)
+			if not success then
+				self:reportAIPlanningError(tostring(skill.name) .. " getTurnUseCard", skill_card)
+				skill_card = nil
+			elseif #cards == 0 then
+				success, skill_card = pcall(skill.getTurnUseCard,self,true)
+				if not success then
+					self:reportAIPlanningError(tostring(skill.name) .. " getTurnUseCard", skill_card)
+					skill_card = nil
+				end
+			end
 			if skill_card then table.insert(cards, skill_card) end
 		end
 	end
@@ -3542,7 +3618,12 @@ function SmartAI:useSkillCard(card,use)
 	else
 		name = card:className()
 	end
-	sgs.ai_skill_use_func[name](card, use, self)
+	local use_func = sgs.ai_skill_use_func[name]
+	if type(use_func) ~= "function" then
+		self:reportAIPlanningError("ai_skill_use_func." .. tostring(name), "missing callback")
+		return
+	end
+	use_func(card, use, self)
 	if use.to then
 		if not use.to:isEmpty() and sgs.dynamic_value.damage_card[name] then
 			for _, target in sgs.qlist(use.to) do

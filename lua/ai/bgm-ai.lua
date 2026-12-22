@@ -675,6 +675,7 @@ sgs.ai_skill_invoke.fenyong = function(self, data)
 end
 
 sgs.ai_skill_choice.xuehen = function(self, choices)
+	self.xuehentarget = nil
 	local current = self.room:getCurrent();
 	self:sort(self.enemies, "defense")
 	for _,enemy in ipairs(self.enemies) do
@@ -690,6 +691,7 @@ sgs.ai_skill_choice.xuehen = function(self, choices)
 	end
 	if self:isFriend(current) then
 		for _,enemy in ipairs(self.enemies) do
+			local amr=enemy:getArmor()
 			local eff=(not amr) or self.player:hasWeapon("qinggang_sword") or not
 				((amr:isKindOf("Vine") and not self.player:hasWeapon("fan")))
 

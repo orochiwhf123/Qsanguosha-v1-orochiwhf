@@ -107,6 +107,7 @@ sgs.ai_skill_choice.mingshi = function(self, choices)
 end
 
 sgs.ai_skill_invoke.duanbing = function(self, data)
+	self.duanbingtarget = nil
 	local use = data:toCardUse()
 	local targets
 	for _, p in sgs.qlist(self.room:getOtherPlayers(self.player)) do

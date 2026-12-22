@@ -5,7 +5,7 @@ sgs.ai_skill_invoke["liefu"] = function(self, data)
 	return self:isEnemy(effect.to)
 end
 sgs.ai_skill_choice["liefu"] = function(self, choices)
-	if self.player:getHandcardNum() < 3 then
+	if not self.liefutarget or self.player:getHandcardNum() < 3 then
 		return "pan"
 	elseif self.liefutarget:getHp() < 3 then
 		return "feng"

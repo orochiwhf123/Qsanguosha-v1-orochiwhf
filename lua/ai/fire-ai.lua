@@ -43,7 +43,10 @@ sgs.ai_skill_use_func.QuhuCard = function(card, use, self)
 		for _, friend in ipairs(self.friends) do
 			if math.min(5, friend:getMaxHP()) - friend:getHandcardNum() >= 2 then
 				self:sort(self.enemies, "handcard")
-				if self.enemies[#self.enemies]:getHandcardNum() > 0 then use_quhu = true break end
+				if #self.enemies > 0 and self.enemies[#self.enemies]:getHandcardNum() > 0 then
+					use_quhu = true
+					break
+				end
 			end
 		end
 		if use_quhu then
