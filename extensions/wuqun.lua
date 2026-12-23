@@ -474,8 +474,10 @@ fangtianbuff = sgs.CreateTriggerSkill{
     local room = player:getRoom()
     local damage = data:toDamage()
 
-    if (player:getWeapon():isKindOf("Halberd") and
-        damage.card:inherits("Slash")) then 
+    -- 未装备武器或伤害没有实体牌时直接跳过，避免空值访问。
+    local weapon = player:getWeapon()
+    if weapon and damage.card and weapon:isKindOf("Halberd") and
+        damage.card:inherits("Slash") then 
       room:playSkillEffect("zhanshen")
 
       damage.damage = damage.damage + 1 

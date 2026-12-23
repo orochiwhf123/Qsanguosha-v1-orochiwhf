@@ -5168,7 +5168,11 @@ zgzhangong1 = sgs.CreateTriggerSkill{
 
 	on_trigger = function(self, event, player, data)
 		local room = player:getRoom()
-		local owner= room:getOwner():objectName()==player:objectName()
+		-- 全 AI 混战房间没有非机器人房主，getOwner() 会返回 nil。
+		-- 无房主时跳过战功统计；有房主时保持原有 owner 判断及回调逻辑不变。
+		local room_owner = room:getOwner()
+		if not room_owner then return false end
+		local owner= room_owner:objectName()==player:objectName()
 		
 		if event ==sgs.GameStart and owner and room:getTag("zg_init_game"):toBool()==false then
 			room:setTag("zg_init_game",sgs.QVariant(true))
@@ -5221,7 +5225,10 @@ zgzhangong2 = sgs.CreateTriggerSkill{
 	priority = 6,
 	on_trigger = function(self, event, player, data)
 		local room = player:getRoom()
-		local owner= room:getOwner():objectName()==player:objectName()
+		-- 与 #zgzhangong1 相同：无房主的 AI 混战不进入依赖 owner 的战功回调。
+		local room_owner = room:getOwner()
+		if not room_owner then return false end
+		local owner= room_owner:objectName()==player:objectName()
 
 		local callbacks=zgfunc[event]
 		if callbacks and getGameData("status")==1 then

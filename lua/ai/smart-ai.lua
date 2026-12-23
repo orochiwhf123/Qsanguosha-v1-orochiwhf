@@ -1204,6 +1204,146 @@ function sgs.gameProcess(room)
 	else return "neutral" end
 end
 
+-- 反贼死光后，主公死亡会让内奸立即获胜；该阶段忠臣只是击杀主公的
+-- 障碍与威胁，不再是必须先清完的战略目标。
+function SmartAI:isRenegadeFinalStage()
+	if self.role ~= "renegade" or not self.player:isAlive()
+		or self.room:alivePlayerCount() <= 1 then
+		return false
+	end
+	for _, player in sgs.qlist(self.room:getAlivePlayers()) do
+		if player:getRole() == "rebel" then return false end
+	end
+	return true
+end
+
+function SmartAI:isRenegadeLoyalistCandidate(player)
+	if sgs.isRolePredictable() then
+		return player:getRole() == "loyalist"
+	end
+	local role = sgs.evaluatePlayerRole(player)
+	if role == "loyalist" then return true end
+	return role == "unknown" and sgs.evaluateRoleTrends(player) == "loyalist"
+end
+
+function SmartAI:getRenegadeCardCount(player, class_name)
+	local count = 0
+	for _, card in sgs.qlist(player:getHandcards()) do
+		if card:inherits(class_name) then count = count + 1 end
+	end
+	return count
+end
+
+function SmartAI:getRenegadeLordSupport()
+	local support = 0
+	for _, player in sgs.qlist(self.room:getAlivePlayers()) do
+		if player:objectName() ~= self.player:objectName()
+			and not player:isLord()
+			and self:isRenegadeLoyalistCandidate(player) then
+			local peaches = self:getRenegadeCardCount(player, "Peach")
+			support = support + math.min(2, peaches) * 0.45
+			if self:hasSkills(sgs.save_skill, player) then
+				support = support + 0.7
+			end
+		end
+	end
+	return support
+end
+
+function SmartAI:getRenegadeLoyalistScore(player)
+	local score = 3.3
+	local hp = player:getHp()
+	if hp <= 1 then
+		score = score + 2.2
+	elseif hp == 2 then
+		score = score + 1.2
+	elseif hp == 3 then
+		score = score + 0.25
+	end
+
+	if self:isWeak(player) then score = score + 0.8 end
+
+	local hand = player:getHandcardNum()
+	if hand == 0 then
+		score = score + 1.2
+	elseif hand <= 2 then
+		score = score + 0.45
+	end
+
+	if not player:getArmor() then score = score + 0.35 end
+
+	local peaches = self:getRenegadeCardCount(player, "Peach")
+	score = score + math.min(1.2, peaches * 0.4)
+	if self:hasSkills(sgs.save_skill, player) then score = score + 0.9 end
+
+	if player:distanceTo(self.player) <= player:getAttackRange(self.player) then
+		score = score + 0.45
+	end
+	if self.player:getNextAlive():objectName() == player:objectName() then
+		score = score + 0.25
+	end
+	if self:isRenegadeLoyalistCandidate(player) then score = score + 0.8 end
+	return score
+end
+
+function SmartAI:getRenegadeLordScore(lord)
+	-- 主公始终是通关目标，但只有低血、弱防御或本回合具备足够攻击资源时
+	-- 才拉开到明显高于残血忠臣的优先级，避免无脑锁主公。
+	local score = 5.0
+	local hp = lord:getHp()
+	if hp <= 1 then
+		score = score + 3.2
+	elseif hp == 2 then
+		score = score + 1.9
+	elseif hp == 3 then
+		score = score + 0.6
+	end
+	if self:isWeak(lord) then score = score + 1.1 end
+
+	local hand = lord:getHandcardNum()
+	if hand == 0 then
+		score = score + 1.4
+	elseif hand <= 2 then
+		score = score + 0.6
+	end
+	if not lord:getArmor() then score = score + 0.5 end
+	if not lord:getDefensiveHorse() then score = score + 0.2 end
+
+	local own_peaches = self:getRenegadeCardCount(lord, "Peach")
+	score = score - math.min(1.0, own_peaches * 0.35)
+	score = score - math.min(1.4, self:getRenegadeLordSupport() * 0.25)
+
+	if self.player:distanceTo(lord) <= self.player:getAttackRange(lord) then
+		score = score + 0.35
+	end
+
+	if self.player:getPhase() == sgs.Player_Play then
+		local slashes = self:getRenegadeCardCount(self.player, "Slash")
+		local usable_slashes = math.min(1, slashes)
+		if self.player:hasWeapon("crossbow") or self.player:hasSkill("paoxiao") then
+			usable_slashes = slashes
+		end
+		score = score + math.min(3, usable_slashes) * 0.25
+		local burst = usable_slashes
+			+ self:getRenegadeCardCount(self.player, "Duel")
+			+ self:getRenegadeCardCount(self.player, "FireAttack")
+		if burst >= hp + math.min(2, hand) then
+			score = score + 1.5
+		elseif burst >= hp then
+			score = score + 0.6
+		end
+	end
+
+	return score
+end
+
+function SmartAI:getRenegadeFinalObjective(player)
+	if player:isLord() then
+		return self:getRenegadeLordScore(player)
+	end
+	return self:getRenegadeLoyalistScore(player)
+end
+
 function SmartAI:objectiveLevel(player)
 	if player:objectName() == self.player:objectName() then return -2 end
 
@@ -1211,6 +1351,10 @@ function SmartAI:objectiveLevel(player)
 	players = sgs.QList2Table(players)
 
 	if #players == 1 then return 5 end
+
+	if self:isRenegadeFinalStage() then
+		return self:getRenegadeFinalObjective(player)
+	end
 
 	if sgs.isRolePredictable() then
 		if self.lua_ai:isFriend(player) then return -2

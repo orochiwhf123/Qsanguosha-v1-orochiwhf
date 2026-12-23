@@ -1049,6 +1049,7 @@ dongxi=sgs.CreateTriggerSkill{
 	on_trigger=function(self,event,player,data)
 		local room=player:getRoom()
 		local splayer=room:findPlayerBySkillName(self:objectName())
+		if not splayer then return false end
 		
 		local effect=data:toCardEffect()
 		local card = effect.card

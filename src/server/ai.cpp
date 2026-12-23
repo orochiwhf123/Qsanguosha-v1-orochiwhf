@@ -95,6 +95,26 @@ AI::Relation AI::GetRelation(const ServerPlayer *a, const ServerPlayer *b){
     }
 
     Room *room = a->getRoom();
+    const QString a_role = a->getRole();
+    const QString b_role = b->getRole();
+
+    // 反贼全部死亡后，主公死亡即由内奸立即获胜。此时内奸不能再把主公
+    // 当作友方保护；忠臣也仍是阻止内奸获胜的敌对角色。
+    const bool renegade_vs_lord_side =
+            (a_role == "renegade" && (b->isLord() || b_role == "loyalist")) ||
+            (b_role == "renegade" && (a->isLord() || a_role == "loyalist"));
+    if(renegade_vs_lord_side){
+        bool has_alive_rebel = false;
+        foreach(ServerPlayer *player, room->getAlivePlayers()){
+            if(player->getRole() == "rebel"){
+                has_alive_rebel = true;
+                break;
+            }
+        }
+        if(!has_alive_rebel)
+            return Enemy;
+    }
+
     QString process = room->getTag("GameProcess").toString();
     if(process == "Balance")
         return map.get(a->getRole(), b->getRole());

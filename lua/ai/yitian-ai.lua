@@ -622,7 +622,7 @@ sgs.ai_skill_cardask["@toudu"] = function(self, data, pattern, target, target2)
 	local cards = sgs.QList2Table(self.player:getHandcards())
 	self:sortByKeepValue(cards)
 	for _, card in ipairs(cards) do
-		if not (isCard("Peach", card, self.player) and self:isFriend(self.toudu_target)) then return card:getEffectiveId() end
+		if not (card:inherits("Peach") and self:isFriend(self.toudu_target)) then return card:getEffectiveId() end
 	end
 	return "."
 end

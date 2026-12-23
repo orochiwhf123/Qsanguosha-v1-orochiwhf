@@ -15,9 +15,18 @@ sgs.ai_skill_invoke.Y_zishou = function(self,data)
 			p = p + 1
 		end
 	end
+	local can_use_slash = false
+	if s > 0 then
+		for _, enemy in ipairs(self.enemies) do
+			if self.player:canSlash(enemy) then
+				can_use_slash = true
+				break
+			end
+		end
+	end
 	if x>=2 then return true
 	elseif x==1 then
-	    if s>0 and self.player:canSlash() then
+	    if can_use_slash then
 		    if y>=(j+s+n) then 
 			    return true 
 			end
@@ -25,7 +34,7 @@ sgs.ai_skill_invoke.Y_zishou = function(self,data)
 		    return true
         end			
     elseif x<1 then
-		if s>0 and self.player:canSlash() then
+		if can_use_slash then
 			if (y-(j+s+n+p))>=2 then 
 			    return true 
 			end

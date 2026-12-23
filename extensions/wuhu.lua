@@ -500,6 +500,8 @@ duoshan=sgs.CreateTriggerSkill{
 	on_trigger = function(self, event, player, data)
 		local room = player:getRoom()
 		local hz= room:findPlayerBySkillName(self:objectName())
+		-- 角色死亡清牌期间可能已离开存活列表，找不到技能拥有者时直接结束。
+		if not hz then return false end
 		if hz:getPhase()==sgs.Player_NotActive then
 			if event==sgs.CardLost then
 				local move = data:toCardMove()

@@ -711,8 +711,10 @@ on_trigger=function(self,event,player,data)
 	local otherplayers=room:getOtherPlayers(selfplayer)
 	if event==sgs.CardEffected then
 		local effect=data:toCardEffect()
+		if not effect or not effect.to then return false end
 		if not effect.to:hasSkill(self:objectName()) then return false end
-		if effect.from:hasSkill(self:objectName()) then return false end
+		if not effect.from or effect.from:hasSkill(self:objectName()) then return false end
+		if not effect.card then return false end
 		--if effect.card:inherits("Duel") or effect.card:inherits("ArcheryAttack") then
 		if effect.card:inherits("FireAttack") or effect.card:inherits("IronChain") then
 			room:playSkillEffect(self:objectName())

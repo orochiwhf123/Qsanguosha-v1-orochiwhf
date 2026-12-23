@@ -507,7 +507,8 @@ shenxian=sgs.CreateTriggerSkill{
                 local room = player:getRoom()
 				local shenxianpai = {}
 				local zhangxingcai = room:findPlayerBySkillName(self:objectName())
-				if zhangxingcai:getPhase()~=sgs.Player_NotActive then return end
+				-- 张星彩不在场或已死亡时 findPlayerBySkillName 会返回 nil。
+				if not zhangxingcai or zhangxingcai:getPhase()~=sgs.Player_NotActive then return end
                 if event == sgs.CardUsed then
                         local use = data:toCardUse()
                         if use.card and 
@@ -620,7 +621,8 @@ qiangwu=sgs.CreateTriggerSkill{
  	on_trigger=function(self,event,player,data)
 	  	local room = player:getRoom()
 		if event==sgs.SlashProceed then
-				if not player:getWeapon():isKindOf("Spear") then return end
+				local weapon = player:getWeapon()
+				if not weapon or not weapon:isKindOf("Spear") then return end
      			local effect=data:toSlashEffect()
 				room:playSkillEffect("qiangwu",1)			
 			    local log=sgs.LogMessage()
@@ -635,7 +637,7 @@ qiangwu=sgs.CreateTriggerSkill{
 		
 		if event==sgs.Predamage then
 		    local damage=data:toDamage()
-		    if (damage.card:getNumber() ~= 7 or (not damage.card:inherits("Slash"))) then return end
+		    if not damage.card or damage.card:getNumber() ~= 7 or (not damage.card:inherits("Slash")) then return end
 			damage.damage=damage.damage+1
 			data:setValue(damage)
             room:playSkillEffect("qiangwu",2)			
@@ -1383,18 +1385,22 @@ zhanjuets = sgs.CreateTriggerSkill
 		local owner = room:findPlayerBySkillName(self:objectName())
 		if not owner or owner:isDead() then return false end
 		
-		if event == sgs.PhaseChange and owner:getPhase() == sgs.Player_Finish then
-		room:setPlayerMark(owner, "zhanjuewin", 0) -- 阶段转换时清除标记
-		else
-		
+		if event == sgs.PhaseChange then
+			-- PhaseChange 的数据不是 DamageStruct，不能落入伤害解析分支。
+			if owner:getPhase() == sgs.Player_Finish then
+				room:setPlayerMark(owner, "zhanjuewin", 0) -- 阶段转换时清除标记
+			end
+			return false
+		end
+		if event ~= sgs.Damaged then return false end
 		local damage = data:toDamage()
-		if damage.card:getSkillName()~="zhanjuevs" then return false end
+		-- 纯技能伤害可能没有实体牌；非“战绝”伤害直接结束。
+		if not damage or not damage.card or damage.card:getSkillName()~="zhanjuevs" then return false end
 		--room:playSkillEffect("zhanjuevs")
 			owner:drawCards(1)
-			damage.to:drawCards(1)
-			if damage.from:objectName()==owner:objectName() then room:setPlayerMark(owner,"zhanjuewin",owner:getMark("zhanjuewin")+1) end
+			if damage.to then damage.to:drawCards(1) end
+			if damage.from and damage.from:objectName()==owner:objectName() then room:setPlayerMark(owner,"zhanjuewin",owner:getMark("zhanjuewin")+1) end
 			--if damage.from:objectName()==owner:objectName() then owner:gainMark("zhanjuewin") end 这个写法会有获得标记的提示，哪怕是隐性标记
-			end
 	end,
 }
 -------------------------------------------------
