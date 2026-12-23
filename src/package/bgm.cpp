@@ -1086,18 +1086,24 @@ public:
             int ai_delay = Config.AIDelay;
             Config.AIDelay = 0;
 
+            // 只有超过三张“锦”时才需要选择；整组候选只展示一次，
+            // 每张弃置后的牌图由 RoomScene::moveCard 直接消费。
+            bool show_ag = brocade.length() > 3;
+            if(show_ag)
+                room->fillAG(brocade, ganning);
+
             for(int i = 0; i < 3; i++) {
                 int card_id = 0;
-                room->fillAG(brocade, ganning);
                 if (brocade.length() == 3 - i)
                     card_id = brocade.first();
                 else
                     card_id = room->askForAG(ganning, brocade, false, objectName());
-                ganning->invoke("clearAG");
 
                 brocade.removeOne(card_id);
                 room->throwCard(Sanguosha->getCard(card_id));
             }
+            if(show_ag)
+                ganning->invoke("clearAG");
 
             Config.AIDelay = ai_delay;
 

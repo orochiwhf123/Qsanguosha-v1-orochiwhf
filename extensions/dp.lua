@@ -1588,10 +1588,16 @@ on_trigger=function(self,event,player,data)
 		if selfplayer:getPile("field"):length()==0 then return false end
 		if (room:askForSkillInvoke(selfplayer,self:objectName(),data)~=true) then return false end
 		room:playSkillEffect(self:objectName())
+		local initial_pile = selfplayer:getPile("field")
+		-- 整组“田”只展示一次；每次获得后由公共卡牌移动路径消费对应牌图，
+		-- 循环内不再 clearAG 后重新 fillAG。
+		local show_ag = initial_pile:length() > 0
+		if show_ag then
+			room:fillAG(initial_pile,selfplayer)
+		end
 		for var=1,selfplayer:getLostHp()+1,1 do
 			if selfplayer:getPile("field"):length()~=0 then
 				local pile=selfplayer:getPile("field")
-				room:fillAG(pile,selfplayer)
 				--for var = 1, 1 do
 				local cd_id = room:askForAG(selfplayer,pile,true,self:objectName())
 				if cd_id ~= -1 then
@@ -1599,8 +1605,10 @@ on_trigger=function(self,event,player,data)
 					room:obtainCard(selfplayer,cd_id)
 					--	i = i+1
 				end
-				selfplayer:invoke("clearAG")
 			end
+		end
+		if show_ag then
+			selfplayer:invoke("clearAG")
 		end
 	end	
 end,
