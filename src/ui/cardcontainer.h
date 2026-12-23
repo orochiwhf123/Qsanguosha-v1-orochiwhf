@@ -6,6 +6,7 @@ class ClientPlayer;
 
 #include "pixmap.h"
 #include "carditem.h"
+#include <QTimer>
 
 class CloseButton: public Pixmap{
     Q_OBJECT
@@ -54,6 +55,7 @@ public slots:
 private:
     QList<GrabCardItem *> items;
     CloseButton* close_button;
+    QTimer show_timer;
 
     void addCardItem(int card_id, const QPointF &pos);
 
@@ -61,6 +63,7 @@ private slots:
     void grabItem();
     void chooseItem();
     void gongxinItem();
+    void showDeferred();
 
 signals:
     void item_chosen(int card_id);

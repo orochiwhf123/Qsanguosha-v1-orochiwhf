@@ -24,6 +24,8 @@ CardContainer::CardContainer() :
 {
     setFlag(ItemIsFocusable);
     setFlag(ItemIsMovable);
+    show_timer.setSingleShot(true);
+    connect(&show_timer, SIGNAL(timeout()), this, SLOT(showDeferred()));
     close_button = new CloseButton;
     close_button->setParentItem(this);
     close_button->setPos(517, 21);
@@ -69,10 +71,14 @@ void CardContainer::fillCards(const QList<int> &card_ids){
         }
     }
 
-    show();
+    // 延迟到当前事件循环之后再显示。若服务端在同一批消息中立即自动
+    // askForAG 并 clearAG，clear() 会取消这次显示，避免单牌 AG 瞬闪。
+    show_timer.start(0);
 }
 
 void CardContainer::clear(){
+    show_timer.stop();
+
     foreach(CardItem *item, items){
         item->deleteLater();
     }
@@ -80,6 +86,14 @@ void CardContainer::clear(){
     items.clear();
     close_button->hide();
     hide();
+}
+
+void CardContainer::showDeferred(){
+    // clear() 正常情况下已停止计时器；这里再次检查，防止空容器被延迟显示。
+    if(items.isEmpty())
+        hide();
+    else
+        show();
 }
 
 void CardContainer::freezeCards(bool is_frozen){

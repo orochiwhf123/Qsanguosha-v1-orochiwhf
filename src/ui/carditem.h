@@ -5,6 +5,7 @@
 #include "pixmap.h"
 #include "QAbstractAnimation"
 
+#include <QPointer>
 #include <QSize>
 
 class FilterSkill;
@@ -72,6 +73,9 @@ private:
     QGraphicsPixmapItem *frame, *avatar;
     bool auto_back, frozen;
     QString desc;
+    // 同一张牌可能因连续布局调整多次调用 goBack；旧动画必须先停止，
+    // 否则多个 QPropertyAnimation 会同时修改 pos，造成闪动或跳动。
+    QPointer<QAbstractAnimation> motion_animation;
 
 signals:
     void toggle_discards();

@@ -1,5 +1,5 @@
 
-general:neo_xuchu role:lord starter:true acquireSkills:luoyi equip:59 hand:0 
-general:caiwenji role:renegade 
-general:sp_caiwenji role:rebel 
-general:zhangliao role:renegade 
+general:zhangxiaofan role:lord starter:true 
+general:erzhang role:renegade maxhp:10 hp:10 
+general:smz role:rebel maxhp:10 hp:10 
+general:zhangyi role:rebel maxhp:10 hp:10 

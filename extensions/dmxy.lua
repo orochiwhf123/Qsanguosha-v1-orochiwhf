@@ -2965,9 +2965,8 @@ if event==sgs.CardResponsed then
 			log.from = player
 			log.to:append(target)
 		room:sendLog(log)
-		room:showAllCards(target,player)
-		--room:playSkillEffect("ZHYu")
-		player:invoke("clearAG")
+		-- showAllCards 与 fillAG 原本连续创建两套相同展示；直接建立一次可选
+		-- AG 即可，避免清空重建造成瞬闪。
 		local card_ids=target:handCards()
 		room:fillAG(card_ids,player)
 		local card_id 
@@ -3002,9 +3001,7 @@ elseif event==sgs.CardUsed then
 			log.from = player
 			log.to:append(target)
 		room:sendLog(log)
-		room:showAllCards(target,player)
-		--room:playSkillEffect("ZHYu")
-		player:invoke("clearAG")
+		-- 直接建立一次可选 AG，后续 askForAG 复用同一批牌图。
 		local card_ids=target:handCards()
 		room:fillAG(card_ids,player)
 		local card_id 
@@ -3049,9 +3046,7 @@ if event==sgs.CardResponsed then
 			log.from = player
 			log.to:append(target)
 		room:sendLog(log)
-		room:showAllCards(target,player)
-		--room:playSkillEffect("ZHYu")
-		player:invoke("clearAG")
+		-- 将观看展示合并为一次可选 AG，避免先展示后清空重建。
 		local card_ids=target:handCards()
 		room:fillAG(card_ids,player)
 		local card_id 
@@ -3086,9 +3081,7 @@ elseif event==sgs.CardUsed then
 			log.from = player
 			log.to:append(target)
 		room:sendLog(log)
-		room:showAllCards(target,player)
-		--room:playSkillEffect("ZHYu")
-		player:invoke("clearAG")
+		-- 不再先展示再立即清空重建，整次选择只保留一次 AG 生命周期。
 		local card_ids=target:handCards()
 		room:fillAG(card_ids,player)
 		local card_id 
@@ -3911,13 +3904,12 @@ lundao=sgs.CreateTriggerSkill{
 		end
 		if newlist:isEmpty() then return end
 		local target
+		-- 与五谷丰登、涉猎保持一致：整组候选只展示一次，后续每张牌直接消费
+		-- AG 展示区中的牌图；不要每分配一张就 clearAG 后重新 fillAG，否则会瞬闪。
+		room:fillAG(newlist,nil)
 		for i=1,998,1 do
-			room:fillAG(newlist,nil)
 			local card_id=room:askForAG(player,newlist, true, "lundao")
 			if card_id == -1 or not newlist:contains(card_id) then
-				for _,p in sgs.qlist(room:getPlayers()) do
-					p:invoke("clearAG")
-				end
 				break
 			end
 			--if player:hasFlag("lundao") then
@@ -3928,9 +3920,6 @@ lundao=sgs.CreateTriggerSkill{
 				target=room:askForPlayerChosen(player,room:getAllPlayers(),self:objectName())
 			--end
 			if not target then
-				for _,p in sgs.qlist(room:getPlayers()) do
-					p:invoke("clearAG")
-				end
 				break
 			end
 			--if target:objectName()==player:objectName() then
@@ -3942,11 +3931,12 @@ lundao=sgs.CreateTriggerSkill{
 			-- 直接消费AG展示区中的牌图完成移动，避免先清空再另建一张牌图造成闪烁。
 			room:takeAG(target,card_id)
 			if newlist:isEmpty() then
-				for _,p in sgs.qlist(room:getPlayers()) do
-					p:invoke("clearAG")
-				end
 				break
 			end
+		end
+		-- 所有分配、取消和中止分支统一在此清理一次 AG 展示。
+		for _,p in sgs.qlist(room:getPlayers()) do
+			p:invoke("clearAG")
 		end
 	end
 		--room:setPlayerFlag(player,"-lundao")

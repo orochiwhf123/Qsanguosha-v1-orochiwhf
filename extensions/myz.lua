@@ -166,11 +166,17 @@ lianheng=sgs.CreateTriggerSkill{
 		local id = d:getEffectiveId()
 		card_ids:append(id)
 	end
-	for var = 1,y,1 do
+	-- 逐张返还时只建立一次候选展示；已返还的牌由公共卡牌移动路径从展示区
+	-- 消费，不在循环内清空并重建整套 AG。
+	if y > 0 then
 		room:fillAG(card_ids, target)
+	end
+	for var = 1,y,1 do
 		local cdid = room:askForAG(target, card_ids, false, self:objectName())
 		room:moveCardTo(sgs.Sanguosha:getCard(cdid), player, sgs.Player_Hand, true)
 		card_ids:removeOne(cdid)
+	end
+	if y > 0 then
 		target:invoke("clearAG")
 	end
 		

@@ -1027,11 +1027,17 @@ on_effect = function(self, effect)
 		local id = cd:getEffectiveId()
 		card_ids:append(id)
 	end
-	for var = 1 , x, 1 do
+	-- 返还多张牌时整组只展示一次；后续移动由公共卡牌移动路径消费已选牌图，
+	-- 不再每选一张就 clearAG 后重新 fillAG，避免瞬闪。
+	if x > 0 then
 		room:fillAG(card_ids, effect.from)
+	end
+	for var = 1 , x, 1 do
 		local cdid = room:askForAG(effect.from, card_ids, false, self:objectName())
 		room:moveCardTo(sgs.Sanguosha:getCard(cdid), effect.to, sgs.Player_Hand, false)
 		card_ids:removeOne(cdid)
+	end
+	if x > 0 then
 		effect.from:invoke("clearAG")
 	end
 	room:setPlayerFlag(effect.from,"zonghengsused")

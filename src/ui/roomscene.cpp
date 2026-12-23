@@ -1459,7 +1459,8 @@ void RoomScene::putCardItem(const ClientPlayer *dest, Player::Place dest_place, 
             }
         }
 
-        photo->update();
+        // installEquip()/addCardItem() 等牌区方法已经自行刷新头像；
+        // 不再重复 update()，避免每移动一张牌触发额外重绘。
     }
 }
 

@@ -89,6 +89,9 @@ QPointF CardItem::homePos() const{
 }
 
 QAbstractAnimation* CardItem::goBack(bool kieru,bool fadein,bool fadeout){
+    if(!motion_animation.isNull())
+        motion_animation->stop();
+
     if(home_pos == pos()){
         if(kieru && home_pos != QPointF(-6, 8))
             setOpacity(0.0);
@@ -128,11 +131,13 @@ QAbstractAnimation* CardItem::goBack(bool kieru,bool fadein,bool fadeout){
         // prevent the cover face bug
         setEnabled(false);
 
+        motion_animation = group;
         group->start(QParallelAnimationGroup::DeleteWhenStopped);
         return group;
     }else
     {
         setOpacity(this->isEnabled() ? 1.0 : 0.7);
+        motion_animation = goback;
         goback->start(QPropertyAnimation::DeleteWhenStopped);
         return goback;
     }

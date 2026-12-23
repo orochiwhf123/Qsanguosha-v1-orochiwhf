@@ -862,11 +862,24 @@ public:
 
         if(erzhang->askForSkillInvoke("guzheng", cards.length())){
             room->playSkillEffect("guzheng");
-            room->fillAG(cards, player);
-            int to_back = room->askForAG(player, cards, false, objectName());
+
+            // 只有一张弃牌时无需展示AG选择界面，直接自动返回该牌，
+            // 避免 fillAG 后立即 clearAG 造成可见闪动。
+            bool show_ag = cards.length() > 1;
+            int to_back;
+            if(show_ag){
+                room->fillAG(cards, player);
+                to_back = room->askForAG(player, cards, false, objectName());
+            }else{
+                to_back = cards.first();
+            }
+
             player->obtainCard(Sanguosha->getCard(to_back));
             cards.removeOne(to_back);
-            player->invoke("clearAG");
+
+            if(show_ag)
+                player->invoke("clearAG");
+
             foreach(int card_id, cards)
             erzhang->obtainCard(Sanguosha->getCard(card_id));
         }
