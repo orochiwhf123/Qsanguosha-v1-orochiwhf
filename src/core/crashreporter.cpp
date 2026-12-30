@@ -85,6 +85,26 @@ bool writeAll(HANDLE handle, const char *data, DWORD length)
     return true;
 }
 
+bool writeCleanMarker(const QString &path)
+{
+    HANDLE file = CreateFileW(
+                path.toStdWString().c_str(),
+                GENERIC_WRITE,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                NULL,
+                CREATE_ALWAYS,
+                FILE_ATTRIBUTE_NORMAL,
+                NULL);
+    if(file == INVALID_HANDLE_VALUE)
+        return false;
+
+    const char marker[] = "clean\r\n";
+    const bool written = writeAll(file, marker, sizeof(marker) - 1);
+    FlushFileBuffers(file);
+    CloseHandle(file);
+    return written;
+}
+
 QString activeFile(const QString &name)
 {
     return QString::fromWCharArray(g_active_dir) + QDir::separator() + name;
@@ -561,10 +581,24 @@ bool CrashReporter::startForServer(const QString &game_version)
     return true;
 }
 
+void CrashReporter::markCleanExit()
+{
+    if(!g_started)
+        return;
+
+    const QString active = QString::fromWCharArray(g_active_dir);
+    if(!active.isEmpty())
+        writeCleanMarker(active + ".clean");
+}
+
 void CrashReporter::shutdown()
 {
     if (!g_started)
         return;
+
+    const QString active = QString::fromWCharArray(g_active_dir);
+    const QString clean_marker = active.isEmpty() ? QString() : active + ".clean";
+    markCleanExit();
 
     if (g_clean_event)
         SetEvent(g_clean_event);
@@ -585,8 +619,9 @@ void CrashReporter::shutdown()
     if (g_lock_initialized)
         LeaveCriticalSection(&g_log_lock);
 
+    DWORD reporter_wait_result = WAIT_OBJECT_0;
     if (reporter_process) {
-        WaitForSingleObject(reporter_process, 5000);
+        reporter_wait_result = WaitForSingleObject(reporter_process, 5000);
         CloseHandle(reporter_process);
     }
     if (g_session_log != INVALID_HANDLE_VALUE) {
@@ -608,9 +643,10 @@ void CrashReporter::shutdown()
         }
     }
 
-    const QString active = QString::fromWCharArray(g_active_dir);
     if (!active.isEmpty())
         removeDirectoryTree(active);
+    if(!clean_marker.isEmpty() && reporter_wait_result != WAIT_TIMEOUT)
+        QFile::remove(clean_marker);
 
     const QString error_root = QString::fromWCharArray(g_error_root);
     if (!error_root.isEmpty()) {

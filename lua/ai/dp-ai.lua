@@ -641,7 +641,12 @@ luaby_slash_vs.getTurnUseCard = function(self)
 	
 	if (self.player:getMark("@luaby_biyi")>0) and self.player:canSlashWithoutCrossbow() and not self.player:hasFlag("tianyi_failed") then
 
-	return sgs.Card_Parse("#luaby_slash_effect:.:") end
+		for _, p in sgs.qlist(self.room:getOtherPlayers(self.player)) do
+			if self.player:canSlash(p) then
+				return sgs.Card_Parse("#luaby_slash_effect:.:")
+			end
+		end
+	end
 end
 
 sgs.ai_skill_use_func["#luaby_slash_effect"] = function(card, use, self)
@@ -653,7 +658,10 @@ sgs.ai_skill_use_func["#luaby_slash_effect"] = function(card, use, self)
 	for _,p in sgs.qlist(self.room:getAlivePlayers()) do
 		if not self.player:canSlash(p) then plist:removeOne(p) end				
 	end
-	if use.to then use.to:append(sgs.ai_skill_playerchosen.zero_card_as_slash(self,plist)) end
+	if plist:isEmpty() then return end
+	local target = sgs.ai_skill_playerchosen.zero_card_as_slash(self,plist)
+	if target == nil then return end
+	if use.to then use.to:append(target) end
 	use.card=card
 	return
 end

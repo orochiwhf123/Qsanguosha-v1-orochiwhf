@@ -21,6 +21,8 @@ public:
 
 private:
     Ui::ConnectionDialog *ui;
+    bool avatar_list_loaded;
+    void populateAvatarList();
 
 private slots:
     void on_detectLANButton_clicked();

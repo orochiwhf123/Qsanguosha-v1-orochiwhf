@@ -11,6 +11,7 @@
 #include <QCheckBox>
 #include <QSpinBox>
 #include <QTableWidget>
+#include <QPixmap>
 
 namespace Ui {
     class MainWindow;
@@ -89,6 +90,8 @@ private:
     ConnectionDialog *connection_dialog;
     ConfigDialog *config_dialog;
     QSystemTrayIcon *systray;
+    QPixmap background_pixmap;
+    QString background_path;
 
     void restoreFromConfig();
     void fillTable(QTableWidget *table);
@@ -121,6 +124,8 @@ private slots:
     void on_actionCard_Overview_triggered();
     void on_actionGeneral_Overview_triggered();
     void on_actionStart_Game_triggered();
+    void showConnectionDialog();
+    void showConfigDialog();
     void on_actionReturn_main_triggered();
     void on_actionPause_toggled(bool);
     void on_actionExit_triggered();

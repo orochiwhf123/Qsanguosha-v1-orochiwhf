@@ -8,6 +8,7 @@ class CrashReporter
 public:
     static void install();
     static bool startForServer(const QString &game_version);
+    static void markCleanExit();
     static void shutdown();
 
     static bool isActive();

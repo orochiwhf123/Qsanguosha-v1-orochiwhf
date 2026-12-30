@@ -231,7 +231,7 @@ bool writeFallbackDump(HANDLE process, DWORD pid, const wchar_t *path)
     return result != FALSE;
 }
 
-void writeModules(const wchar_t *final_dir)
+void writeModules(const wchar_t *final_dir, DWORD pid)
 {
     wchar_t path[MAX_PATH * 4];
     wsprintfW(path, L"%s\\modules.txt", final_dir);
@@ -246,7 +246,7 @@ void writeModules(const wchar_t *final_dir)
     if (file == INVALID_HANDLE_VALUE)
         return;
 
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, pid);
     if (snapshot != INVALID_HANDLE_VALUE) {
         MODULEENTRY32W entry;
         ZeroMemory(&entry, sizeof(entry));
@@ -332,7 +332,7 @@ void handleCrash(
                 arguments.active_dir, final_dir,
                 L"game-state.txt", L"game-state.txt");
 
-    writeModules(final_dir);
+    writeModules(final_dir, arguments.pid);
 
     HANDLE crash_file = CreateFileW(
                 crash_report,
@@ -360,6 +360,87 @@ void handleCrash(
     writeEnvironment(final_dir, arguments.pid, crash_thread);
 }
 
+void handleAbnormalExit(
+        const ReporterArguments &arguments,
+        DWORD exit_code,
+        bool has_exit_code)
+{
+    wchar_t final_dir[MAX_PATH * 4];
+    if (!createCrashDirectory(
+                arguments.output_root,
+                final_dir,
+                sizeof(final_dir) / sizeof(wchar_t))) {
+        return;
+    }
+
+    wchar_t crash_report[MAX_PATH * 4];
+    wchar_t dump_path[MAX_PATH * 4];
+    wchar_t inprocess_dump[MAX_PATH * 4];
+    wsprintfW(crash_report, L"%s\\crash.txt", final_dir);
+    wsprintfW(dump_path, L"%s\\crash.dmp", final_dir);
+    wsprintfW(inprocess_dump, L"%s\\inprocess.dmp", arguments.active_dir);
+
+    copyReportFile(
+                arguments.active_dir, final_dir,
+                L"crash-info.txt", L"crash.txt");
+
+    bool dump_written = false;
+    if (pathExists(inprocess_dump)) {
+        dump_written = CopyFileW(
+                    inprocess_dump, dump_path, FALSE) != FALSE;
+    }
+
+    copyReportFile(
+                arguments.active_dir, final_dir,
+                L"session.log", L"session.log");
+    copyReportFile(
+                arguments.active_dir, final_dir,
+                L"game-state.txt", L"game-state.txt");
+
+    writeModules(final_dir, arguments.pid);
+    writeEnvironment(final_dir, arguments.pid, 0);
+
+    HANDLE crash_file = CreateFileW(
+                crash_report,
+                FILE_APPEND_DATA,
+                FILE_SHARE_READ,
+                NULL,
+                OPEN_ALWAYS,
+                FILE_ATTRIBUTE_NORMAL,
+                NULL);
+    if (crash_file != INVALID_HANDLE_VALUE) {
+        char line[1024];
+        if (has_exit_code) {
+            wsprintfA(
+                        line,
+                        "\r\ncrash_event_received=false\r\n"
+                        "exit_reason=game process terminated without clean event\r\n"
+                        "process_exit_code=0x%08X\r\n"
+                        "inprocess_dump_present=%s\r\n"
+                        "dump_source=%s\r\n",
+                        static_cast<unsigned>(exit_code),
+                        pathExists(inprocess_dump) ? "true" : "false",
+                        dump_written
+                        ? "in-process MiniDumpWriteDump copied after process exit"
+                        : "none (process already terminated and no in-process dump)");
+        } else {
+            wsprintfA(
+                        line,
+                        "\r\ncrash_event_received=false\r\n"
+                        "exit_reason=game process terminated without clean event\r\n"
+                        "process_exit_code=unknown\r\n"
+                        "inprocess_dump_present=%s\r\n"
+                        "dump_source=%s\r\n",
+                        pathExists(inprocess_dump) ? "true" : "false",
+                        dump_written
+                        ? "in-process MiniDumpWriteDump copied after process exit"
+                        : "none (process already terminated and no in-process dump)");
+        }
+        appendBytes(crash_file, line, static_cast<DWORD>(strlen(line)));
+        CloseHandle(crash_file);
+    }
+}
+
 void cleanupActiveDirectory(const wchar_t *active_dir)
 {
     static const wchar_t *files[] = {
@@ -374,6 +455,8 @@ void cleanupActiveDirectory(const wchar_t *active_dir)
         wsprintfW(path, L"%s\\%s", active_dir, files[i]);
         DeleteFileW(path);
     }
+    wsprintfW(path, L"%s.clean", active_dir);
+    DeleteFileW(path);
     RemoveDirectoryW(active_dir);
 }
 
@@ -384,6 +467,9 @@ int main()
     ReporterArguments arguments;
     if (!parseArguments(&arguments))
         return 2;
+
+    wchar_t clean_marker[MAX_PATH * 4];
+    wsprintfW(clean_marker, L"%s.clean", arguments.active_dir);
 
     HANDLE crash_event = OpenEventW(
                 EVENT_MODIFY_STATE | SYNCHRONIZE,
@@ -427,10 +513,49 @@ int main()
                 handle_count, wait_handles, FALSE, INFINITE);
 
     if (wait_result == WAIT_OBJECT_0) {
-        Sleep(100);
-        handleCrash(arguments, process);
-        cleanupActiveDirectory(arguments.active_dir);
-        SetEvent(done_event);
+        if (pathExists(clean_marker)) {
+            cleanupActiveDirectory(arguments.active_dir);
+            SetEvent(done_event);
+        } else {
+            Sleep(100);
+            handleCrash(arguments, process);
+            cleanupActiveDirectory(arguments.active_dir);
+            SetEvent(done_event);
+        }
+    } else if (wait_result == WAIT_OBJECT_0 + 1) {
+        DeleteFileW(clean_marker);
+    } else if (wait_result == WAIT_OBJECT_0 + 2) {
+        HANDLE late_events[2] = { crash_event, clean_event };
+        const DWORD late_result = WaitForMultipleObjects(
+                    2, late_events, FALSE, 250);
+
+        if (late_result == WAIT_OBJECT_0) {
+            if (pathExists(clean_marker)) {
+                cleanupActiveDirectory(arguments.active_dir);
+                SetEvent(done_event);
+            } else {
+                handleCrash(arguments, process);
+                cleanupActiveDirectory(arguments.active_dir);
+                SetEvent(done_event);
+            }
+        } else if (late_result == WAIT_OBJECT_0 + 1) {
+            DeleteFileW(clean_marker);
+        } else {
+            DWORD exit_code = 0;
+            const bool has_exit_code =
+                    process
+                    && GetExitCodeProcess(process, &exit_code) != FALSE;
+            if (pathExists(clean_marker)) {
+                // 主程序已经进入正常 shutdown；clean_event 可能尚未被
+                // 报告器观察到，但正常退出标记已经落盘，不能误报。
+                cleanupActiveDirectory(arguments.active_dir);
+            } else {
+                handleAbnormalExit(
+                            arguments, exit_code, has_exit_code);
+                cleanupActiveDirectory(arguments.active_dir);
+                SetEvent(done_event);
+            }
+        }
     }
 
     if (process)

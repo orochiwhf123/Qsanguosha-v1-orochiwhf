@@ -12,6 +12,7 @@
 #include "pixmapanimation.h"
 #include "crypto.h"
 #include "cryptodialog.h"
+#include "crashreporter.h"
 
 #include <cmath>
 #include <QGraphicsView>
@@ -61,19 +62,16 @@ protected:
 };
 
 MainWindow::MainWindow(QWidget *parent)
-    :QMainWindow(parent), ui(new Ui::MainWindow)
+    :QMainWindow(parent), ui(new Ui::MainWindow),
+      connection_dialog(NULL), config_dialog(NULL)
 {
     ui->setupUi(this);
     scene = NULL;
 
     setWindowTitle(Sanguosha->translate("QSanguosha"));
-    connection_dialog = new ConnectionDialog(this);
-    connect(ui->actionJoin_Game, SIGNAL(triggered()), connection_dialog, SLOT(exec()));
-    connect(connection_dialog, SIGNAL(accepted()), this, SLOT(on_actionRestart_game_triggered()));
+    connect(ui->actionJoin_Game, SIGNAL(triggered()), this, SLOT(showConnectionDialog()));
 
-    config_dialog = new ConfigDialog(this);
-    connect(ui->actionConfigure, SIGNAL(triggered()), config_dialog, SLOT(show()));
-    connect(config_dialog, SIGNAL(bg_changed()), this, SLOT(changeBackground()));
+    connect(ui->actionConfigure, SIGNAL(triggered()), this, SLOT(showConfigDialog()));
 
     connect(ui->actionAbout_Qt, SIGNAL(triggered()), qApp, SLOT(aboutQt()));
 
@@ -112,6 +110,22 @@ MainWindow::MainWindow(QWidget *parent)
 #endif
 }
 
+void MainWindow::showConnectionDialog(){
+    if(connection_dialog == NULL){
+        connection_dialog = new ConnectionDialog(this);
+        connect(connection_dialog, SIGNAL(accepted()), this, SLOT(on_actionRestart_game_triggered()));
+    }
+    connection_dialog->exec();
+}
+
+void MainWindow::showConfigDialog(){
+    if(config_dialog == NULL){
+        config_dialog = new ConfigDialog(this);
+        connect(config_dialog, SIGNAL(bg_changed()), this, SLOT(changeBackground()));
+    }
+    config_dialog->show();
+}
+
 void MainWindow::restoreFromConfig(){
     resize(Config.value("WindowSize", QSize(1042, 719)).toSize());
     move(Config.value("WindowPosition", QPoint(20,20)).toPoint());
@@ -144,6 +158,8 @@ void MainWindow::closeEvent(QCloseEvent *event){
         systray->showMessage(windowTitle(), tr("Game is minimized"));
         hide();
         event->ignore();
+    }else{
+        CrashReporter::markCleanExit();
     }
 }
 
@@ -485,17 +501,20 @@ void MainWindow::on_actionAbout_triggered()
 
 void MainWindow::setBackgroundBrush(){
     if(scene){
-        QPixmap pixmap(Config.BackgroundBrush);
-        QBrush brush(pixmap);
+        if(background_path != Config.BackgroundBrush){
+            background_path = Config.BackgroundBrush;
+            background_pixmap = QPixmap(background_path);
+        }
+        QBrush brush(background_pixmap);
 
-        if(pixmap.width() > 100 && pixmap.height() > 100){
+        if(background_pixmap.width() > 100 && background_pixmap.height() > 100){
             qreal _width = width()/view->matrix().m11();
             qreal _height= height()/view->matrix().m22();
 
             qreal dx = -_width/2.0;
             qreal dy = -_height/2.0;
-            qreal sx = _width / qreal(pixmap.width());
-            qreal sy = _height / qreal(pixmap.height());
+            qreal sx = _width / qreal(background_pixmap.width());
+            qreal sy = _height / qreal(background_pixmap.height());
 
 
             QTransform transform;
@@ -509,6 +528,8 @@ void MainWindow::setBackgroundBrush(){
 }
 
 void MainWindow::changeBackground(){
+    background_path.clear();
+    background_pixmap = QPixmap();
     setBackgroundBrush();
 
     if(scene->inherits("RoomScene")){

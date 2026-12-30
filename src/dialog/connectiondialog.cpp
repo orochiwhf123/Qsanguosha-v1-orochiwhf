@@ -13,7 +13,7 @@ static const int ShrinkWidth = 285;
 static const int ExpandWidth = 826;
 
 ConnectionDialog::ConnectionDialog(QWidget *parent) :
-    QDialog(parent), ui(new Ui::ConnectionDialog)
+    QDialog(parent), ui(new Ui::ConnectionDialog), avatar_list_loaded(false)
 {
     ui->setupUi(this);
 
@@ -31,6 +31,18 @@ ConnectionDialog::ConnectionDialog(QWidget *parent) :
         ui->avatarPixmap->setPixmap(avatar);
     }
 
+    ui->avatarList->hide();
+
+    ui->reconnectionCheckBox->setChecked(Config.value("EnableReconnection", false).toBool());
+
+    setFixedHeight(height());
+    setFixedWidth(ShrinkWidth);
+}
+
+void ConnectionDialog::populateAvatarList(){
+    if(avatar_list_loaded)
+        return;
+
     QList<const General*> generals = Sanguosha->findChildren<const General*>();
     foreach(const General *general, generals){
         QIcon icon(general->getPixmapPath("big"));
@@ -38,13 +50,7 @@ ConnectionDialog::ConnectionDialog(QWidget *parent) :
         QListWidgetItem *item = new QListWidgetItem(icon, text, ui->avatarList);
         item->setData(Qt::UserRole, general->objectName());
     }
-
-    ui->avatarList->hide();
-
-    ui->reconnectionCheckBox->setChecked(Config.value("EnableReconnection", false).toBool());
-
-    setFixedHeight(height());
-    setFixedWidth(ShrinkWidth);
+    avatar_list_loaded = true;
 }
 
 ConnectionDialog::~ConnectionDialog()
@@ -74,6 +80,8 @@ void ConnectionDialog::on_connectButton_clicked()
 
 void ConnectionDialog::on_changeAvatarButton_clicked()
 {
+    populateAvatarList();
+
     if(ui->avatarList->isVisible()){
         QListWidgetItem *selected = ui->avatarList->currentItem();
         if(selected)
